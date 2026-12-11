@@ -83,6 +83,7 @@ canvas#gl:active { cursor: grabbing; }
   border-radius: 50%; background: var(--rose); opacity: .85; transition: transform .08s linear;
 }
 
+@media(max-width:650px){.stick{width:clamp(86px,25vw,116px);height:clamp(86px,25vw,116px);left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));background:rgba(35,29,37,.55)}.stick i{width:44%;height:44%;margin:-22% 0 0 -22%}.pill{font-size:11px;padding:9px 12px;right:10px}.pill.music{top:52px;font-size:12px;padding:9px 12px}#museumExit{top:90px!important}.title{font-size:17px;right:106px;left:12px}.title small{font-size:9px!important;letter-spacing:0}.hint{max-width:calc(100% - 140px);left:auto;right:10px;transform:none;font-size:10px;bottom:18px}}
 .loading {
   inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
   font-family: var(--font-display); font-style: italic; font-size: 22px; color: var(--ink-soft);
@@ -387,7 +388,7 @@ canvas#gl:active { cursor: grabbing; }
     }
   })();
 
-  scene.add(new THREE.AmbientLight(0xfff3f1, 0.88));
+  scene.add(new THREE.AmbientLight(0xfff3f1, 0.64));
   var sun = new THREE.DirectionalLight(0xffffff, 0.4);
   sun.position.set(6, 12, 8); scene.add(sun);
 
@@ -725,11 +726,10 @@ canvas#gl:active { cursor: grabbing; }
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.014; root.add(sh);
 
     // torso: jacket/sweater, hem band, shoulders, collar, inner tee
-    var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.172, 0.66, 20), top);
-    torso.scale.set(o.gender==='female'?1.08:1.3, 1, 0.82); torso.position.y = 1.2; body.add(torso);
+    const female=o.gender==='female';const profile=[[.0,-.33],[female?.185:.19,-.32],[female?.145:.17,-.19],[female?.16:.19,.02],[female?.20:.23,.20],[female?.16:.18,.29],[.059,.33],[0,.33]].map(p=>new THREE.Vector2(...p));var torso=new THREE.Mesh(new THREE.LatheGeometry(profile,32),top);torso.scale.set(1.12,1,.64);torso.position.y=1.22;body.add(torso);
     var hem = new THREE.Mesh(new THREE.CylinderGeometry(0.176, 0.176, 0.075, 20), trim);
-    hem.scale.set(1.3, 1, 0.83); hem.position.y = 0.895; body.add(hem);
-    [-1, 1].forEach(function (s) { ball(0.088, top, 1, 0.92, 1, s * 0.275, 1.46, 0, body); });
+    hem.scale.set(1.08, .65, .69); hem.position.y = 0.895; body.add(hem);
+    [-1, 1].forEach(function (s) { ball(0.073,top,1,1.1,.9,s*(female?.205:.245),1.45,0,body); });
     var collar = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.03, 8, 20), trim);
     collar.rotation.x = Math.PI / 2; collar.scale.set(1.15, 1.0, 1.0); collar.position.set(0, 1.52, 0.005); body.add(collar);
     var tee = new THREE.Mesh(new THREE.BoxGeometry(o.vneck ? 0.13 : 0.15, o.vneck ? 0.2 : 0.17, 0.014), under);
@@ -746,9 +746,9 @@ canvas#gl:active { cursor: grabbing; }
 
     // neck and head
     var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 12), skin); neck.position.y = 1.58; body.add(neck);
-    var head = new THREE.Group(); head.position.y = o.chibi ? 1.86 : 1.76; if (o.chibi) head.scale.setScalar(1.42); body.add(head);
-    ball(0.15, skin, 0.96, 1.08, 1.0, 0, 0, 0, head);                       // skull
-    ball(0.118, skin, 0.92, 0.82, 0.95, 0, -0.06, 0.012, head);             // jaw / cheeks
+    var head = new THREE.Group(); head.position.y = o.chibi ? 1.86 : 1.76; if (o.chibi) head.scale.setScalar(1.20); body.add(head);
+    ball(0.15, skin, 0.89, 1.14, .97, 0, 0, 0, head);                       // skull
+    ball(0.113,skin,.83,.93,.93,0,-.055,.015,head);             // jaw / cheeks
     [-1, 1].forEach(function (s) { ball(0.03, skin, 0.7, 1.1, 0.8, s * 0.147, -0.005, -0.005, head); ball(0.017, skinD, 0.6, 0.9, 0.5, s * 0.153, -0.005, 0.0, head); });
     // eyes: white, iris, highlight
     [-1, 1].forEach(function (s) {
@@ -771,7 +771,7 @@ canvas#gl:active { cursor: grabbing; }
     if (o.stubble) { var sbm = mat(o.hair, 0.95); sbm.transparent = true; sbm.opacity = 0.22; ball(0.12, sbm, 0.9, 0.55, 0.9, 0, -0.095, 0.012, head); }
 
     // hair
-    if(o.hairStyle==='long'){ball(.15,hair,1.13,1.9,.85,0,-.12,-.075,head);}
+    if(o.hairStyle==='long'){ball(.15,hair,1.05,2.1,.78,0,-.18,-.075,head);for(const side of [-1,1])for(let j=0;j<4;j++){const lock=ball(.071,hair,.65,2.1,.72,side*(.105+j*.008),-.08-j*.04,-.035,head);lock.rotation.z=side*.13}}
     if (o.hairStyle === 'wavy') {
       var m = o.flip ? -1 : 1;
       var capW = new THREE.Mesh(new THREE.SphereGeometry(0.166, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.43), hair);
@@ -810,17 +810,17 @@ canvas#gl:active { cursor: grabbing; }
     // arms: sleeve to the wrist, cuff, hand
     function arm(x) {
       var p = new THREE.Group(); p.position.set(x, 1.46, 0);
-      var s = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.5, 12), top); s.position.y = -0.25; p.add(s);
+      var s=new THREE.Mesh(new THREE.LatheGeometry([[0,-.52],[.044,-.51],[.052,-.35],[.057,-.25],[.067,-.11],[.064,0],[0,.025]].map(q=>new THREE.Vector2(...q)),20),top);s.scale.z=.88;p.add(s);
       var cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 12), trim); cuff.position.y = -0.52; p.add(cuff);
       ball(0.05, skin, 1, 1.15, 0.9, 0, -0.6, 0, p);
       body.add(p); return p;
     }
-    var armL = arm(-0.31), armR = arm(0.31);
+    var armL=arm(female?-.238:-.268),armR=arm(female?.238:.268);
 
     // legs: trousers, hem, sneakers with sole
     function leg(x) {
       var p = new THREE.Group(); p.position.set(x, 0.9, 0);
-      var l = new THREE.Mesh(new THREE.CylinderGeometry(o.wide ? (o.chibi ? 0.104 : 0.1) : 0.088, o.wide ? (o.chibi ? 0.097 : 0.085) : 0.066, 0.82, 14), pants); l.position.y = -0.41; p.add(l);
+      var l=new THREE.Mesh(new THREE.LatheGeometry([[0,-.82],[.053,-.81],[.058,-.6],[.064,-.42],[.078,-.23],[female?.086:.095,-.03],[0,0]].map(q=>new THREE.Vector2(...q)),22),pants);l.scale.z=.85;p.add(l);
       var sh1 = new THREE.Mesh(new THREE.BoxGeometry(o.chibi ? 0.15 : 0.135, o.chibi ? 0.09 : 0.075, o.chibi ? 0.3 : 0.27), white); sh1.position.set(0, -0.86, 0.05); p.add(sh1);
       ball(0.068, white, 1, 0.8, 1.1, 0, -0.85, 0.13, p);
       var so = new THREE.Mesh(new THREE.BoxGeometry(o.chibi ? 0.16 : 0.145, o.chibi ? 0.04 : 0.028, o.chibi ? 0.33 : 0.3), sole); so.position.set(0, -0.9, 0.06); p.add(so);
@@ -851,7 +851,7 @@ canvas#gl:active { cursor: grabbing; }
     paint();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(paint);
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-    sp.scale.set(1.5, 0.5625, 1); sp.position.y = o.chibi ? 2.62 : 2.3; root.add(sp);
+    sp.scale.set(.78,.293,1); sp.position.y=o.chibi?2.23:2.06; root.add(sp);
 
     targetScene.add(root);
     return { root: root, body: body, legL: legL, legR: legR, armL: armL, armR: armR, phase: 0, speed: 0 };
@@ -861,7 +861,7 @@ canvas#gl:active { cursor: grabbing; }
   /* ---------- state ---------- */
   var P = { x: -DIVIDER/2-1.6, z: -RD/4 };       // point between the two
   var heading = Math.PI;           // facing -z (toward the dark wall)
-  var camYaw = 0, camPitch = 0.34, camDist = 5.4;
+  var compact=innerWidth<650||innerWidth/innerHeight<.85; var camYaw=0, camPitch=compact?.45:.34,camDist=compact?7.1:5.9, actualYaw=camYaw;
   var camTarget = new THREE.Vector3(P.x, 1.3, P.z);
   var joy = { x: 0, y: 0 };
   var keys = {};
@@ -900,7 +900,7 @@ canvas#gl:active { cursor: grabbing; }
   }
   stick.addEventListener('pointerdown', function (e) {
     stickId = e.pointerId; stick.setPointerCapture(e.pointerId);
-    var r = stick.getBoundingClientRect(); sCx = r.left + r.width / 2; sCy = r.top + r.height / 2;
+    var r = stick.getBoundingClientRect(); sCx = r.left + r.width / 2; sCy = r.top + r.height / 2; R=Math.max(12,(r.width-knob.getBoundingClientRect().width)/2-3);
     stickMove(e); if (tour) setTour(false);
   });
   stick.addEventListener('pointermove', function (e) { if (e.pointerId === stickId) stickMove(e); });
@@ -952,7 +952,7 @@ canvas#gl:active { cursor: grabbing; }
     var w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.fov = w / h < 0.8 ? 66 : 56;
+    compact=w<650||w/h<.85; camera.fov=compact?70:56;
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
@@ -993,7 +993,7 @@ canvas#gl:active { cursor: grabbing; }
     var k = Math.min(1, dt * 1.3);
     camYaw += angDiff(want, camYaw) * k;
     camPitch += (0.2 - camPitch) * k;
-    camDist += (6.4 - camDist) * k;
+    camDist += ((compact?7.6:6.4) - camDist) * k;
     lookNx += (-nx - lookNx) * k; lookNz += (-nz - lookNz) * k;
     lookOff += (2.4 - lookOff) * k;
   }
@@ -1015,8 +1015,8 @@ canvas#gl:active { cursor: grabbing; }
     if (!frozen) {
       if (mag > 0.08) {
         noteMove();
-        var fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
-        var rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
+        var fx = -Math.sin(actualYaw), fz = -Math.cos(actualYaw);
+        var rx = Math.cos(actualYaw), rz = -Math.sin(actualYaw);
         mx = fx * iy + rx * ix; mz = fz * iy + rz * ix;
         var l = Math.hypot(mx, mz); mx /= l; mz /= l;
         spd = 2.7 * mag;
@@ -1054,27 +1054,24 @@ canvas#gl:active { cursor: grabbing; }
     else {
       var kk = Math.min(1, dt * 2.2);
       lookOff += (0 - lookOff) * kk;
-      if (!drag && Math.abs(camDist - 5.4) > 0.02) { camDist += (5.4 - camDist) * kk; if (!tour) camPitch += (0.34 - camPitch) * kk; }
+      if (!drag) { camDist += ((compact?7.1:5.9)-camDist)*kk; if(!tour)camPitch+=((compact?.45:.34)-camPitch)*kk; }
     }
     var cx = (pos.a.x + pos.b.x) / 2, cz = (pos.a.z + pos.b.z) / 2;
     camTarget.x += (cx - camTarget.x) * Math.min(1, dt * 6);
     camTarget.z += (cz - camTarget.z) * Math.min(1, dt * 6);
-    var cp = Math.cos(camPitch), sp = Math.sin(camPitch);
-    var camX = camTarget.x + Math.sin(camYaw) * cp * camDist;
-    var camZ = camTarget.z + Math.cos(camYaw) * cp * camDist;
-    var camY = 1.2 + sp * camDist;
-    var cpnt = { x: camX, z: camZ };
-    // keep the camera on the avatars' side of any wall between them
-    var seg = 6, ok = true;
-    for (var si = 1; si <= seg; si++) {
-      var qx = camTarget.x + (camX - camTarget.x) * si / seg, qz = camTarget.z + (camZ - camTarget.z) * si / seg;
-      var hit = false;
-      for (var bi = 0; bi < SOLIDS.length; bi++) { var bx = SOLIDS[bi]; if (qx > bx.x0 - 0.3 && qx < bx.x1 + 0.3 && qz > bx.z0 - 0.3 && qz < bx.z1 + 0.3) { hit = true; break; } }
-      if (hit) { var f = Math.max(0.15, (si - 1.4) / seg); camX = camTarget.x + (cpnt.x - camTarget.x) * f; camZ = camTarget.z + (cpnt.z - camTarget.z) * f; break; }
-    }
-    camY = Math.max(0.9, Math.min(RH - 0.3, camY));
+    // Keep a useful view near walls: choose a clear orbit direction instead of pushing the camera into the avatars.
+    var cp=Math.cos(camPitch),sp=Math.sin(camPitch),wanted=camDist*cp;
+    function clearance(yaw){const dx=Math.sin(yaw),dz=Math.cos(yaw);let safe=wanted;for(const box of SOLIDS){let lo=0,hi=wanted;for(const [p,v,min,max] of [[camTarget.x,dx,box.x0-.23,box.x1+.23],[camTarget.z,dz,box.z0-.23,box.z1+.23]]){if(Math.abs(v)<1e-8){if(p<min||p>max){lo=1;hi=0;break}}else{const t1=(min-p)/v,t2=(max-p)/v;lo=Math.max(lo,Math.min(t1,t2));hi=Math.min(hi,Math.max(t1,t2));}}if(lo<=hi&&hi>=0)safe=Math.min(safe,Math.max(.2,lo-.18));}return safe}
+    let yaw=camYaw,dist=clearance(yaw),minView=compact?3.8:2.8;
+    if(dist<minView){let best=-Infinity;for(let j=-8;j<=8;j++){const candidate=camYaw+j*Math.PI/8,d=clearance(candidate),score=Math.min(d,minView+1.2)-Math.abs(j)*.20;if(score>best){best=score;yaw=candidate;dist=d}}}
+    actualYaw+=angDiff(yaw,actualYaw)*Math.min(1,dt*7);let clear=clearance(actualYaw);if(clear<minView&&dist>=minView){actualYaw=yaw;clear=dist}
+    const cameraRange=Math.min(wanted,clear);var camX=camTarget.x+Math.sin(actualYaw)*cameraRange,camZ=camTarget.z+Math.cos(actualYaw)*cameraRange,camY=Math.min(RH-.35,1.3+sp*camDist+(compact?.3:0));
+    // In very tight areas use a wider view and hide oversized foreground figures until clearance returns.
+    const close=cameraRange<minView;A.root.visible=B.root.visible=cameraRange>(compact?1.7:1.25);
+    A.root.scale.setScalar(close?.78:1);B.root.scale.setScalar(close?.78:1);
+    const fov=compact?(close?82:70):(close?73:56);if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
     camera.position.set(camX, camY, camZ);
-    camera.lookAt(camTarget.x + lookNx * lookOff, 1.15 + lookOff * 0.16, camTarget.z + lookNz * lookOff);
+    camera.lookAt(camTarget.x+lookNx*lookOff,(compact?1.32:1.15)+lookOff*.16,camTarget.z+lookNz*lookOff);
 
     try{renderer.render(scene,camera);document.getElementById('loading').classList.add('gone')}catch(err){console.error(err);showFallback();return}
   }
