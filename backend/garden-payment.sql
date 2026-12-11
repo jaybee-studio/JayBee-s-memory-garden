@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS garden_orders (code TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, amount INTEGER NOT NULL, status TEXT NOT NULL CHECK(status IN ('pending','paid')), expires_at INTEGER NOT NULL, telegram_message TEXT, paid_at INTEGER, paid_by TEXT);
