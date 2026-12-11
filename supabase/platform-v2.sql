@@ -31,3 +31,10 @@ insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('garden-v2','garden-v2',false,2097152,array['image/jpeg','image/png','image/webp'])
 on conflict(id) do nothing;
 -- No client Storage policies for garden-v2. Server service role only.
+
+-- Staging-only: fixed two-hour pending draft lifetime. Paid gardens are excluded from cleanup.
+alter table public.garden_orders_v2 add column if not exists expires_at timestamptz;
+update public.garden_orders_v2 set expires_at=created_at+interval '2 hours' where expires_at is null;
+alter table public.garden_orders_v2 alter column expires_at set default (now()+interval '2 hours');
+alter table public.garden_orders_v2 alter column expires_at set not null;
+create index if not exists garden_pending_expiry_idx on public.garden_orders_v2(expires_at) where payment_status='pending';
