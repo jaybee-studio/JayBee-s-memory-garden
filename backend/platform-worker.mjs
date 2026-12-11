@@ -45,7 +45,7 @@ export default {async fetch(req,env){
   try{await api(storage(g.id,id),{method:'POST',headers:{'Content-Type':mime,'x-upsert':'false'},body:bytes});await db('garden_photos_v2','id=eq.'+id,'PATCH',{ready:true});}catch(e){try{await api(storage(g.id,id),{method:'DELETE'})}catch{};await db('garden_photos_v2','id=eq.'+id,'DELETE');throw e}
   return out({ok:true,id},201);
  }
- if(p[2]==='photos'&&method==='GET'&&uuid.test(p[3]||'')){await access(g);let rows=await db('garden_photos_v2','id=eq.'+p[3]+'&garden_id=eq.'+g.id+'&ready=eq.true');if(!rows.length)fail(404);let r=await api(storage(g.id,p[3]));return new Response(r.body,{headers:{...headers,'Content-Type':rows[0].mime}})}
+ if(p[2]==='photos'&&method==='GET'&&uuid.test(p[3]||'')){await access(g);let rows=await db('garden_photos_v2','id=eq.'+p[3]+'&garden_id=eq.'+g.id+'&ready=eq.true');if(!rows.length)fail(404);let r=await api('/storage/v1/object/authenticated/garden-v2/'+g.id+'/'+p[3]);return new Response(r.body,{headers:{...headers,'Content-Type':rows[0].mime}})}
  if(p.length===2&&method==='GET'){let role=await access(g);let photos=await db('garden_photos_v2','garden_id=eq.'+g.id+'&ready=eq.true&select=id,position,mime&order=position');return out({id:g.id,role,tier:g.tier,names:g.names,since:g.since,letter:g.letter,paymentStatus:g.payment_status,photos})}
  fail(404);
  }catch(e){return out({ok:false,error:e.status?'request rejected':'server error'},e.status||500)}
