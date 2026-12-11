@@ -167,7 +167,7 @@ canvas#gl:active { cursor: grabbing; }
 @media (prefers-reduced-motion: reduce) { .vcard, .vbar i, .viewer.open { transition: none; animation: none; } }
 
 @media (prefers-reduced-motion: reduce) { .hint, .loading, .stick i { transition: none; } }
-</style><style>#avatarSetup{position:fixed;inset:0;z-index:30;background:radial-gradient(ellipse at top,#57483d,#171b22);color:#f9e9d1;overflow:auto;padding:20px;display:grid;place-items:center}#avatarSetup[hidden]{display:none}#avatarSetup form{width:min(740px,100%);background:#25252a;border:1px solid #d7b47a;border-radius:22px;padding:20px}#avatarSetup h1{font-size:clamp(26px,5vw,44px);margin:0}#avatarSetup .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#avatarSetup fieldset{min-width:0;border:1px solid #8d7760;border-radius:12px;padding:12px}#avatarSetup label{display:grid;gap:4px;margin:8px 0}#avatarSetup input,#avatarSetup select,#avatarSetup button{font:inherit;color:#fff;background:#3e3538;border:1px solid #ac967b;border-radius:8px;padding:9px;width:100%;min-width:0}#avatarSetup input[type=color]{height:42px;padding:3px}#avatarSetup button{background:#947047;margin-top:12px}#museumLetter{max-width:min(90vw,440px);border:1px solid #dabd89;border-radius:16px;padding:24px;background:#f8eddb;color:#34252a;white-space:pre-wrap}#museumLetter::backdrop{background:#0009}#museumClock{letter-spacing:0;font-size:11px}@media(max-width:450px){#avatarSetup{padding:10px}#avatarSetup form{padding:12px}#avatarSetup fieldset{padding:7px}#avatarSetup label{font-size:12px}}</style></head><body><div id="avatarSetup"><form id="avatarForm"><p>79,900₮ · ХАЙРЫН МУЗЕЙ</p><h1>Хамтдаа аялах дүрээ бүтээ</h1><p>Хосын 3D дүр · Зургаан танхим · Дурсамжийн аялал</p><div id="avatarFields" class="pair"></div><p id="museumDemoNote"></p><button type="submit">Музейд орох ✦</button><button type="button" id="setupExit">Буцах</button></form></div><dialog id="museumLetter"><button id="letterClose" type="button">Хаах ×</button><h2>Хайрын захидал</h2><p id="letterText"></p></dialog><div id="stage">
+</style><style>#avatarSetup{position:fixed;inset:0;z-index:30;background:radial-gradient(ellipse at top,#57483d,#171b22);color:#f9e9d1;overflow:auto;padding:20px;display:grid;place-items:center}#avatarSetup[hidden]{display:none}#avatarSetup form{width:min(740px,100%);background:#25252a;border:1px solid #d7b47a;border-radius:22px;padding:20px}#avatarSetup h1{font-size:clamp(26px,5vw,44px);margin:0}#avatarSetup .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#avatarSetup fieldset{min-width:0;border:1px solid #8d7760;border-radius:12px;padding:12px}#avatarSetup label{display:grid;gap:4px;margin:8px 0}#avatarSetup input,#avatarSetup select,#avatarSetup button{font:inherit;color:#fff;background:#3e3538;border:1px solid #ac967b;border-radius:8px;padding:9px;width:100%;min-width:0}#avatarSetup input[type=color]{height:42px;padding:3px}#avatarSetup button{background:#947047;margin-top:12px}#museumLetter{max-width:min(90vw,440px);border:1px solid #dabd89;border-radius:16px;padding:24px;background:#f8eddb;color:#34252a;white-space:pre-wrap}#museumLetter::backdrop{background:#0009}#museumClock{letter-spacing:0;font-size:11px}@media(max-width:450px){#avatarSetup{padding:10px}#avatarSetup form{padding:12px}#avatarSetup fieldset{padding:7px}#avatarSetup label{font-size:12px}}.avatarPreview{max-width:150px;margin:0 auto 8px}.avatarPreview svg{display:block;width:100%;height:auto}.letterEnvelope{display:block;width:100%;padding:18px;margin:10px 0;background:linear-gradient(155deg,#fff2d4,#dfbd88);border:1px solid #b58d57;border-radius:5px;color:#73364b;cursor:pointer;box-shadow:0 3px 9px #a67b4a44}#letterText p{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body><div id="avatarSetup"><form id="avatarForm"><p>79,900₮ · ХАЙРЫН МУЗЕЙ</p><h1>Хамтдаа аялах дүрээ бүтээ</h1><p>Хосын 3D дүр · Зургаан танхим · Дурсамжийн аялал</p><div id="avatarFields" class="pair"></div><p id="museumDemoNote"></p><button type="submit">Музейд орох ✦</button><button type="button" id="setupExit">Буцах</button></form></div><dialog id="museumLetter"><button id="letterClose" type="button">Хаах ×</button><h2>Хайрын захидал</h2><p id="letterText"></p></dialog><div id="stage">
   <canvas id="gl" aria-label="Хосын 3D музей"></canvas>
   <div class="ui title">Хайрын музей<small>Дурсамжийн зургаан танхим</small></div>
   <button class="ui pill music" id="letter" type="button">♡ Захидал</button><button class="ui pill" id="museumExit" type="button" style="top:110px">Гарах ×</button>
@@ -213,10 +213,18 @@ canvas#gl:active { cursor: grabbing; }
   const form=document.getElementById('avatarForm'),fields=document.getElementById('avatarFields');
   document.getElementById('museumDemoNote').textContent=demoMode?'Жишээ зураг: Pexels. Зурагт буй хүмүүс нь хэрэглэгч биш.':'Зураг энэ аяллын санах ойд л ашиглагдана.';
   const names=(model?.names||'Дүр 1 & Дүр 2').split(/&|·/).map(x=>x.trim());
-  for(let i=0;i<2;i++){const f=document.createElement('fieldset');f.innerHTML='<legend>Дүр '+(i+1)+'</legend><label>Нэр<input name="name'+i+'" maxlength="24" required></label><label>Биеийн хэлбэр<select name="body'+i+'"><option value="classic">Сонгодог</option><option value="chibi">Хөөрхөн</option></select></label><label>Үс<select name="hairStyle'+i+'"><option value="wavy">Долгионтой</option><option value="sweep">Хажуу тийш</option><option value="short">Богино</option></select></label><label>Үсний өнгө<input type="color" name="hair'+i+'" value="#392b25"></label><label>Арьсны өнгө<input type="color" name="skin'+i+'" value="#d9a574"></label><label>Хувцас<select name="outfit'+i+'"><option value="knit">Нэхмэл цамц</option><option value="zip">Хүрэм</option><option value="vneck">V захтай</option></select></label><label>Цамцны өнгө<input type="color" name="top'+i+'" value="'+(i?'#844356':'#efe4cb')+'"></label><label>Өмдний өнгө<input type="color" name="pants'+i+'" value="#4b5874"></label>';fields.append(f);form.elements['name'+i].value=(names[i]||'Дүр '+(i+1)).slice(0,24)}
+  for(let i=0;i<2;i++){const f=document.createElement('fieldset');f.innerHTML='<legend>Дүр '+(i+1)+'</legend><label>Нэр<input name="name'+i+'" maxlength="24" required></label><label>Дүрийн хүйс<select name="gender'+i+'"><option value="male">Эрэгтэй</option><option value="female">Эмэгтэй</option></select></label><label>Биеийн хэлбэр<select name="body'+i+'"><option value="classic">Сонгодог</option><option value="chibi">Хөөрхөн</option></select></label><label>Үс<select name="hairStyle'+i+'"><option value="wavy">Долгионтой</option><option value="sweep">Хажуу тийш</option><option value="short">Богино</option><option value="long">Урт</option></select></label><label>Үсний өнгө<input type="color" name="hair'+i+'" value="#392b25"></label><label>Арьсны өнгө<input type="color" name="skin'+i+'" value="#d9a574"></label><label>Хувцас<select name="outfit'+i+'"><option value="knit">Нэхмэл цамц</option><option value="zip">Хүрэм</option><option value="vneck">V захтай</option></select></label><label>Цамцны өнгө<input type="color" name="top'+i+'" value="'+(i?'#844356':'#efe4cb')+'"></label><label>Өмдний өнгө<input type="color" name="pants'+i+'" value="#4b5874"></label>';fields.append(f);form.elements['name'+i].value=(names[i]||'Дүр '+(i+1)).slice(0,24);form.elements['gender'+i].value=i?'female':'male';const preview=document.createElement('div');preview.className='avatarPreview';preview.id='avatarPreview'+i;f.prepend(preview)}
   const exit=()=>{if(parent!==window&&typeof parent.closeMuseum==='function')parent.closeMuseum();else location.href='./'};document.getElementById('museumExit').onclick=exit;document.getElementById('setupExit').onclick=exit;
-  document.getElementById('letter').onclick=()=>{document.getElementById('letterText').textContent=model?.letter||'Хамтдаа өнгөрүүлсэн мөч бүр бидний нандин дурсамж.';document.getElementById('museumLetter').showModal()};document.getElementById('letterClose').onclick=()=>document.getElementById('museumLetter').close();
-  const options=await new Promise(resolve=>form.onsubmit=e=>{e.preventDefault();const result=[0,1].map(i=>{const get=k=>form.elements[k+i].value,hex=k=>parseInt(get(k).slice(1),16),o=get('outfit');return {name:get('name').trim(),chibi:get('body')==='chibi',wide:true,skin:hex('skin'),skinShade:hex('skin'),hair:hex('hair'),hairStyle:get('hairStyle'),flip:!!i,top:hex('top'),trim:hex('top'),under:0xf6eee0,pants:hex('pants'),knit:o==='knit',zip:o==='zip',vneck:o==='vneck'}});document.getElementById('avatarSetup').hidden=true;resolve(result)});
+  const letters=model?(model.letters??(model.letter?[model.letter]:[])):['Чамтай хамт өнгөрүүлсэн мөч бүр миний нандин дурсамж.','Чиний инээмсэглэл миний өдрийг гэрэлтүүлдэг.','Ирээдүйд ч хамтдаа алхъя.'];const letterDialog=document.getElementById('museumLetter'),letterText=document.getElementById('letterText');function openLetters(){letterText.replaceChildren();letters.forEach((text,i)=>{let b=document.createElement('button');b.type='button';b.className='letterEnvelope';b.textContent='✉ Захидал '+(i+1);b.onclick=()=>{letterText.replaceChildren();const p=document.createElement('p'),back=document.createElement('button');p.textContent=text;back.textContent='Бусад захидал';back.onclick=openLetters;letterText.append(p,back)};letterText.append(b)});if(!letters.length)letterText.textContent='Захидал байхгүй.';if(!letterDialog.open)letterDialog.showModal()}document.getElementById('letter').onclick=openLetters;document.getElementById('letterClose').onclick=()=>document.getElementById('museumLetter').close();
+  var shadowTex = typeof THREE==='undefined'?null:(function () {
+    var c = document.createElement('canvas'); c.width = c.height = 64; var g = c.getContext('2d');
+    var r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(40,28,32,0.38)'); r.addColorStop(1, 'rgba(40,28,32,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+  })();
+  const readOptions=()=>[0,1].map(i=>{const get=k=>form.elements[k+i].value,hex=k=>parseInt(get(k).slice(1),16),o=get('outfit');return {name:get('name').trim(),chibi:get('body')==='chibi',wide:get('gender')==='male',gender:get('gender'),skin:hex('skin'),skinShade:hex('skin'),hair:hex('hair'),hairStyle:get('hairStyle'),flip:!!i,top:hex('top'),trim:hex('top'),under:0xf6eee0,pants:hex('pants'),knit:o==='knit',zip:o==='zip',vneck:o==='vneck'}});
+  function previewAvatars(){readOptions().forEach((o,i)=>{const el=document.getElementById('avatarPreview'+i);const c=n=>'#'+n.toString(16).padStart(6,'0');const long=o.hairStyle==='long',f=o.gender==='female';el.innerHTML='<svg viewBox="0 0 150 230" role="img" aria-label="Дүрийн урьдчилсан харагдац"><defs><radialGradient id="shade'+i+'"><stop stop-color="#bca184"/><stop offset="1" stop-color="#342d36"/></radialGradient></defs><rect width="150" height="230" rx="14" fill="url(#shade'+i+')"/><ellipse cx="75" cy="215" rx="42" ry="7" fill="#1b1724" opacity=".6"/>'+(long?'<rect x="40" y="35" width="70" height="100" rx="25" fill="'+c(o.hair)+'"/>':'')+'<rect x="52" y="145" width="19" height="65" rx="8" fill="'+c(o.pants)+'"/><rect x="79" y="145" width="19" height="65" rx="8" fill="'+c(o.pants)+'"/><rect x="46" y="204" width="29" height="11" rx="5" fill="#eee4d7"/><rect x="76" y="204" width="29" height="11" rx="5" fill="#eee4d7"/><path d="M'+(f?'50':'42')+' 93 Q75 80 '+(f?'100':'108')+' 93 L102 151 Q75 162 48 151Z" fill="'+c(o.top)+'"/><rect x="32" y="98" width="15" height="54" rx="7" fill="'+c(o.top)+'"/><rect x="103" y="98" width="15" height="54" rx="7" fill="'+c(o.top)+'"/><circle cx="39" cy="152" r="8" fill="'+c(o.skin)+'"/><circle cx="110" cy="152" r="8" fill="'+c(o.skin)+'"/><rect x="65" y="78" width="20" height="18" rx="5" fill="'+c(o.skin)+'"/><ellipse cx="75" cy="57" rx="'+(o.chibi?36:29)+'" ry="'+(o.chibi?38:32)+'" fill="'+c(o.skin)+'"/><path d="M42 59 Q30 14 75 19 Q120 18 108 57 L95 37 Q64 '+(o.hairStyle==='short'?'32':'58')+' 46 47Z" fill="'+c(o.hair)+'"/><circle cx="64" cy="59" r="3" fill="#38242c"/><circle cx="86" cy="59" r="3" fill="#38242c"/><path d="M69 73 Q75 79 81 73" stroke="#954e50" stroke-width="2" fill="none"/>'+(o.zip?'<path d="M75 96V149" stroke="#e6c8a0" stroke-width="2"/>':o.vneck?'<path d="M62 94L75 113 88 94" stroke="#f6eee0" stroke-width="3" fill="none"/>':'')+'</svg>';});}
+  let pvRenderer,pvScene,pvCamera,pvModels=[];try{if(typeof THREE!=='undefined'){pvRenderer=new THREE.WebGLRenderer({antialias:true,alpha:true});pvRenderer.setPixelRatio(1);pvRenderer.setSize(280,220);pvScene=new THREE.Scene();pvScene.add(new THREE.AmbientLight(0xfff3e1,1));const light=new THREE.DirectionalLight(0xffe6d3,1);light.position.set(2,4,5);pvScene.add(light);pvCamera=new THREE.PerspectiveCamera(34,280/220,.1,20);pvCamera.position.set(0,1.35,4.5);pvCamera.lookAt(0,1.05,0);const panel=document.createElement('div');panel.style.cssText='text-align:center;margin:12px auto;max-width:100%';panel.append(pvRenderer.domElement);pvRenderer.domElement.style.maxWidth='100%';fields.before(panel)}}catch{pvRenderer=null}function refresh(){previewAvatars();if(!pvRenderer)return;try{for(const a of pvModels){pvScene.remove(a.root);const materials=new Set();a.root.traverse(o=>{o.geometry?.dispose();if(o.material)materials.add(o.material)});materials.forEach(x=>x.dispose())}pvModels=readOptions().map((o,i)=>{const a=makeAvatar(o,pvScene);a.root.position.x=i?.57:-.57;a.root.rotation.y=i?-.18:.18;return a});pvRenderer.render(pvScene,pvCamera)}catch(e){console.warn('Avatar preview unavailable',e);pvRenderer.domElement.remove();pvRenderer.dispose();pvRenderer=null}}form.addEventListener('input',refresh);form.addEventListener('change',refresh);refresh();
+  const options=await new Promise(resolve=>form.onsubmit=e=>{e.preventDefault();document.getElementById('avatarSetup').hidden=true;if(pvRenderer){pvRenderer.dispose();pvRenderer.forceContextLoss()}resolve(readOptions())});
   const title=document.querySelector('.title');title.replaceChildren(document.createTextNode(options.map(x=>x.name).join(' & ')));const clock=document.createElement('small');clock.id='museumClock';title.append(clock);const since=model?.since||'2025-04-05';function tick(){let sec=Math.max(0,Math.floor((Date.now()-new Date(since+'T00:00:00+08:00'))/1000));clock.textContent=Math.floor(sec/86400)+' өдөр · '+Math.floor(sec/3600)%24+' цаг · '+Math.floor(sec/60)%60+' мин · '+sec%60+' сек'}tick();setInterval(tick,1000);
   function srcOf(i) { return src(i + 1); }
 
@@ -338,7 +346,7 @@ canvas#gl:active { cursor: grabbing; }
   }, { passive: true });
 
   function showFallback() {
-    var g = document.getElementById('fallbackGrid');
+    var g = document.getElementById('fallbackGrid');if(g.children.length)return;
     for (var n = 1; n <= TOTAL; n++) {
       var im = document.createElement('img');
       im.src = src(n); im.alt = 'Memory photo ' + n; im.loading = 'lazy';
@@ -651,7 +659,7 @@ canvas#gl:active { cursor: grabbing; }
 
   var maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1;
   var loader = new THREE.TextureLoader();
-  var pickables = [];
+  var pickables = []; const envelopeTexture=(()=>{const c=document.createElement('canvas');c.width=256;c.height=176;const x=c.getContext('2d');x.fillStyle='#f9e8c8';x.fillRect(0,0,256,176);x.strokeStyle='#b59363';x.lineWidth=3;x.beginPath();x.moveTo(0,0);x.lineTo(128,100);x.lineTo(256,0);x.moveTo(0,176);x.lineTo(90,74);x.moveTo(256,176);x.lineTo(166,74);x.stroke();x.fillStyle='#a1394e';x.beginPath();x.arc(128,100,19,0,Math.PI*2);x.fill();return new THREE.CanvasTexture(c)})(); const hiddenLetters=[];letters.forEach((text,i)=>{const room=ROOMS[i%ROOMS.length],mesh=new THREE.Mesh(new THREE.PlaneGeometry(.9,.62),new THREE.MeshBasicMaterial({map:envelopeTexture,side:THREE.DoubleSide}));mesh.position.set(room.cx+(i<6?-2:2),1.3,room.cz-2.2);mesh.rotation.y=.25;mesh.userData.letter=i;scene.add(mesh);pickables.push(mesh);hiddenLetters.push(mesh)});
   var loaded = 0;
 
   function frameH(n) { var a = ASP[n - 1]; return a >= 1.6 ? 1.45 : a >= 1 ? 1.75 : 2.1; }
@@ -737,12 +745,7 @@ canvas#gl:active { cursor: grabbing; }
   function ball(r, m, sx, sy, sz, x, y, z, parent) {
     var s = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), m); s.scale.set(sx, sy, sz); s.position.set(x, y, z); parent.add(s); return s;
   }
-  var shadowTex = (function () {
-    var c = document.createElement('canvas'); c.width = c.height = 64; var g = c.getContext('2d');
-    var r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(40,28,32,0.38)'); r.addColorStop(1, 'rgba(40,28,32,0)');
-    g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
-  })();
-  function makeAvatar(o) {
+    function makeAvatar(o,targetScene=scene) {
     var root = new THREE.Group();
     var skin = mat(o.skin, 0.72), skinD = mat(o.skinShade, 0.8), top = mat(o.top, 0.85), trim = mat(o.trim, 0.8), under = mat(o.under, 0.8),
       pants = mat(o.pants, 0.82), hair = mat(o.hair, 0.5), white = mat(0xf6f3ef, 0.55), sole = mat(0xd8d2cb, 0.8), dark = mat(0x1a1416, 0.4);
@@ -754,7 +757,7 @@ canvas#gl:active { cursor: grabbing; }
 
     // torso: jacket/sweater, hem band, shoulders, collar, inner tee
     var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.172, 0.66, 20), top);
-    torso.scale.set(1.3, 1, 0.82); torso.position.y = 1.2; body.add(torso);
+    torso.scale.set(o.gender==='female'?1.08:1.3, 1, 0.82); torso.position.y = 1.2; body.add(torso);
     var hem = new THREE.Mesh(new THREE.CylinderGeometry(0.176, 0.176, 0.075, 20), trim);
     hem.scale.set(1.3, 1, 0.83); hem.position.y = 0.895; body.add(hem);
     [-1, 1].forEach(function (s) { ball(0.088, top, 1, 0.92, 1, s * 0.275, 1.46, 0, body); });
@@ -799,6 +802,7 @@ canvas#gl:active { cursor: grabbing; }
     if (o.stubble) { var sbm = mat(o.hair, 0.95); sbm.transparent = true; sbm.opacity = 0.22; ball(0.12, sbm, 0.9, 0.55, 0.9, 0, -0.095, 0.012, head); }
 
     // hair
+    if(o.hairStyle==='long'){ball(.15,hair,1.13,1.9,.85,0,-.12,-.075,head);}
     if (o.hairStyle === 'wavy') {
       var m = o.flip ? -1 : 1;
       var capW = new THREE.Mesh(new THREE.SphereGeometry(0.166, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.43), hair);
@@ -880,7 +884,7 @@ canvas#gl:active { cursor: grabbing; }
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
     sp.scale.set(1.5, 0.5625, 1); sp.position.y = o.chibi ? 2.62 : 2.3; root.add(sp);
 
-    scene.add(root);
+    targetScene.add(root);
     return { root: root, body: body, legL: legL, legR: legR, armL: armL, armR: armR, phase: 0, speed: 0 };
   }
 
@@ -985,7 +989,7 @@ canvas#gl:active { cursor: grabbing; }
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     var hit = raycaster.intersectObjects(pickables, false)[0];
-    if (hit) openViewer(hit.object.userData.index);
+    if(hit){if(Number.isInteger(hit.object.userData.letter)){openLetters();letterText.querySelectorAll('button')[hit.object.userData.letter]?.click()}else openViewer(hit.object.userData.index)}
   });
   canvas.addEventListener('pointercancel', function () { drag = null; });
 
@@ -1040,9 +1044,9 @@ canvas#gl:active { cursor: grabbing; }
     lookOff += (2.4 - lookOff) * k;
   }
   function frame(now) {
-    requestAnimationFrame(frame);
+    if(document.getElementById('fallback').classList.contains('on'))return;requestAnimationFrame(frame);
     var dt = Math.min(0.05, (now - last) / 1000); last = now;
-    var frozen = viewer.classList.contains('open');
+    var frozen = viewer.classList.contains('open')||letterDialog.open;hiddenLetters.forEach((mesh,i)=>{mesh.position.y=1.3+Math.sin(now/900+i)*.09;mesh.rotation.y=.25+Math.sin(now/1400+i)*.16});
 
     var ix = joy.x, iy = joy.y;
     if (keys['w'] || keys['arrowup']) iy += 1;
@@ -1118,10 +1122,10 @@ canvas#gl:active { cursor: grabbing; }
     camera.position.set(camX, camY, camZ);
     camera.lookAt(camTarget.x + lookNx * lookOff, 1.15 + lookOff * 0.16, camTarget.z + lookNz * lookOff);
 
-    renderer.render(scene, camera);
+    try{renderer.render(scene,camera);document.getElementById('loading').classList.add('gone')}catch(err){console.error(err);showFallback();return}
   }
   requestAnimationFrame(frame);
-})();
+})().catch(err=>{console.error('Museum initialization',err);document.getElementById('loading').textContent='Музейг ачаалж чадсангүй. Буцаад дахин оролдоно уу.';document.getElementById('loading').style.pointerEvents='none';document.getElementById('museumExit').style.zIndex='50';});
 </script>
 
 </body></html>
