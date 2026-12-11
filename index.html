@@ -72,7 +72,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 // Never put a service_role key in this file.
 const SUPABASE_URL = 'https://vsvmjwgkkkpocteoiaup.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZzdm1qd2dra2twb2N0ZW9pYXVwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MTI1MDksImV4cCI6MjEwOTk4ODUwOX0.naQzW2yewhO2CJqSMr-YfVMD3R4IdPBJ8MUHIThu-9g';
-const configured = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(SUPABASE_URL) && !SUPABASE_URL.includes('YOUR_') && !SUPABASE_ANON_KEY.includes('YOUR_');
+const configured = !window.GARDEN_PREVIEW && /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(SUPABASE_URL) && !SUPABASE_URL.includes('YOUR_') && !SUPABASE_ANON_KEY.includes('YOUR_');
 const supabase = configured ? createClient(SUPABASE_URL,SUPABASE_ANON_KEY) : null;
 const $ = s => document.querySelector(s);
 const show = id => $('#'+id).classList.remove('hidden');
