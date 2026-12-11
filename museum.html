@@ -167,9 +167,9 @@ canvas#gl:active { cursor: grabbing; }
 @media (prefers-reduced-motion: reduce) { .vcard, .vbar i, .viewer.open { transition: none; animation: none; } }
 
 @media (prefers-reduced-motion: reduce) { .hint, .loading, .stick i { transition: none; } }
-</style><style>#avatarSetup{position:fixed;inset:0;z-index:30;background:radial-gradient(ellipse at top,#57483d,#171b22);color:#f9e9d1;overflow:auto;padding:20px;display:grid;place-items:center}#avatarSetup[hidden]{display:none}#avatarSetup form{width:min(740px,100%);background:#25252a;border:1px solid #d7b47a;border-radius:22px;padding:20px}#avatarSetup h1{font-size:clamp(26px,5vw,44px);margin:0}#avatarSetup .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#avatarSetup fieldset{min-width:0;border:1px solid #8d7760;border-radius:12px;padding:12px}#avatarSetup label{display:grid;gap:4px;margin:8px 0}#avatarSetup input,#avatarSetup select,#avatarSetup button{font:inherit;color:#fff;background:#3e3538;border:1px solid #ac967b;border-radius:8px;padding:9px;width:100%;min-width:0}#avatarSetup input[type=color]{height:42px;padding:3px}#avatarSetup button{background:#947047;margin-top:12px}#museumLetter{max-width:min(90vw,440px);border:1px solid #dabd89;border-radius:16px;padding:24px;background:#f8eddb;color:#34252a;white-space:pre-wrap}#museumLetter::backdrop{background:#0009}#museumClock{letter-spacing:0;font-size:11px}@media(max-width:450px){#avatarSetup{padding:10px}#avatarSetup form{padding:12px}#avatarSetup fieldset{padding:7px}#avatarSetup label{font-size:12px}}.avatarPreview{max-width:150px;margin:0 auto 8px}.avatarPreview svg{display:block;width:100%;height:auto}.letterEnvelope{display:block;width:100%;padding:18px;margin:10px 0;background:linear-gradient(155deg,#fff2d4,#dfbd88);border:1px solid #b58d57;border-radius:5px;color:#73364b;cursor:pointer;box-shadow:0 3px 9px #a67b4a44}#letterText p{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body><div id="avatarSetup"><form id="avatarForm"><p>79,900₮ · ХАЙРЫН МУЗЕЙ</p><h1>Хамтдаа аялах дүрээ бүтээ</h1><p>Хосын 3D дүр · Зургаан танхим · Дурсамжийн аялал</p><div id="avatarFields" class="pair"></div><p id="museumDemoNote"></p><button type="submit">Музейд орох ✦</button><button type="button" id="setupExit">Буцах</button></form></div><dialog id="museumLetter"><button id="letterClose" type="button">Хаах ×</button><h2>Хайрын захидал</h2><p id="letterText"></p></dialog><div id="stage">
+</style><style>#avatarSetup{position:fixed;inset:0;z-index:30;background:radial-gradient(ellipse at top,#57483d,#171b22);color:#f9e9d1;overflow:auto;padding:20px;display:grid;place-items:center}#avatarSetup[hidden]{display:none}#avatarSetup form{width:min(740px,100%);background:#25252a;border:1px solid #d7b47a;border-radius:22px;padding:20px}#avatarSetup h1{font-size:clamp(26px,5vw,44px);margin:0}#avatarSetup .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#avatarSetup fieldset{min-width:0;border:1px solid #8d7760;border-radius:12px;padding:12px}#avatarSetup label{display:grid;gap:4px;margin:8px 0}#avatarSetup input,#avatarSetup select,#avatarSetup button{font:inherit;color:#fff;background:#3e3538;border:1px solid #ac967b;border-radius:8px;padding:9px;width:100%;min-width:0}#avatarSetup input[type=color]{height:42px;padding:3px}#avatarSetup button{background:#947047;margin-top:12px}#museumLetter{max-width:min(90vw,440px);border:1px solid #dabd89;border-radius:16px;padding:24px;background:#f8eddb;color:#34252a;white-space:pre-wrap}#museumLetter::backdrop{background:#0009}#museumClock{letter-spacing:0;font-size:11px}@media(max-width:450px){#avatarSetup{padding:10px}#avatarSetup form{padding:12px}#avatarSetup fieldset{padding:7px}#avatarSetup label{font-size:12px}}.avatarPreview{max-width:150px;margin:0 auto 8px}.avatarPreview svg{display:block;width:100%;height:auto}.letterEnvelope{display:block;width:100%;padding:18px;margin:10px 0;background:linear-gradient(155deg,#fff2d4,#dfbd88);border:1px solid #b58d57;border-radius:5px;color:#73364b;cursor:pointer;box-shadow:0 3px 9px #a67b4a44}#letterText p{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body><div id="avatarSetup"><form id="avatarForm"><p>79,900₮ · ХАЙРЫН МУЗЕЙ</p><h1>Хамтдаа аялах дүрээ бүтээ</h1><p>Хосын 3D дүр · Нэг том танхим · Дурсамжийн аялал</p><div id="avatarFields" class="pair"></div><p id="museumDemoNote"></p><button type="submit">Музейд орох ✦</button><button type="button" id="setupExit">Буцах</button></form></div><dialog id="museumLetter"><button id="letterClose" type="button">Хаах ×</button><h2>Хайрын захидал</h2><p id="letterText"></p></dialog><div id="stage">
   <canvas id="gl" aria-label="Хосын 3D музей"></canvas>
-  <div class="ui title">Хайрын музей<small>Дурсамжийн зургаан танхим</small></div>
+  <div class="ui title">Хайрын музей<small>Дурсамжийн нэгдсэн танхим</small></div>
   <button class="ui pill music" id="letter" type="button">♡ Захидал</button><button class="ui pill" id="museumExit" type="button" style="top:110px">Гарах ×</button>
   <button class="ui pill" id="tour" type="button" aria-pressed="false">Авто аялал</button>
   <div class="ui hint" id="hint">
@@ -373,10 +373,10 @@ canvas#gl:active { cursor: grabbing; }
   var camera = new THREE.PerspectiveCamera(58, 1, 0.1, 140);
 
   /* ---------- rooms: a 3 x 2 weave of connected galleries ---------- */
-  var RW = 14, RD = 12, RH = 6.2, T = 0.15;           // room size, half wall thickness
+  var RW = Math.max(20, Math.min(30, 16 + TOTAL*.28)), RD = Math.max(14, Math.min(20, 11 + TOTAL*.18)), RH = 5.2, T = 0.15; var DIVIDER = RW-7;           // room size, half wall thickness
   var HXi = RW / 2 - T, HZi = RD / 2 - T;             // interior half sizes
   var DW = 3.2, DH = 3.4;                              // doorway width / height
-  var COLS = 3, ROWS = 2;
+  var COLS = 1, ROWS = 1;
   var X0 = -RW * COLS / 2, Z0 = -RD * ROWS / 2;        // outer corner
   var ROOMS = [];
   var TINTS = [0xf0e4e4, 0xe4e9df, 0xede5d7, 0xe5e2eb, 0xe0e7eb, 0xebddd4];
@@ -530,18 +530,11 @@ canvas#gl:active { cursor: grabbing; }
     ch.position.set(room.cx, cy, room.cz); scene.add(ch);
     var pl = new THREE.PointLight(0xffeedd, 0.4, 20, 1.5); pl.position.set(room.cx, cy - 0.4, room.cz); scene.add(pl);
 
-    // rug and bench in the middle
-    var rug = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.9), new THREE.MeshStandardMaterial({ color: 0xf3ece4, roughness: 1 }));
-    rug.rotation.x = -Math.PI / 2; rug.position.set(room.cx, 0.008, room.cz); scene.add(rug);
-    var rug2 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.5), new THREE.MeshStandardMaterial({ color: shade(TINTS[room.i], 0.78), roughness: 1 }));
-    rug2.rotation.x = -Math.PI / 2; rug2.position.set(room.cx, 0.012, room.cz); scene.add(rug2);
-    var bf = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.07, 0.66), trimMat); bf.position.set(room.cx, 0.34, room.cz); scene.add(bf);
-    var cu = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.16, 0.76), cushionMat); cu.position.set(room.cx, 0.46, room.cz); scene.add(cu);
-    [[-1.1, -0.26], [1.1, -0.26], [-1.1, 0.26], [1.1, 0.26]].forEach(function (p) {
-      var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.022, 0.34, 8), goldMat); leg.position.set(room.cx + p[0], 0.17, room.cz + p[1]); scene.add(leg);
-    });
-    BENCHES.push({ x0: room.cx - 1.3, x1: room.cx + 1.3, z0: room.cz - 0.45, z1: room.cz + 0.45 });
-
+    // Open exhibition hall: free-standing, double-sided display wall with passages at both ends.
+    var partition=new THREE.Mesh(new THREE.BoxGeometry(DIVIDER,3.65,.30),new THREE.MeshStandardMaterial({color:0xece2d7,roughness:.86}));
+    partition.position.set(0,1.825,0);scene.add(partition);
+    for(const y of [.09,3.64]){const rail=new THREE.Mesh(new THREE.BoxGeometry(DIVIDER+.08,.12,.39),goldMat);rail.position.set(0,y,0);scene.add(rail)}
+    solid(-DIVIDER/2,DIVIDER/2,-.15,.15);
     // two potted plants in opposite corners
     [[1, -1], [-1, 1]].forEach(function (s) {
       var px2 = room.cx + s[0] * (HXi - 0.75), pz2 = room.cz + s[1] * (HZi - 0.75);
@@ -553,7 +546,7 @@ canvas#gl:active { cursor: grabbing; }
     });
 
     // roman numeral signage above the north wall
-    var NUM = ['I', 'II', 'III', 'IV', 'V', 'VI'][room.i];
+    var NUM = '♡';
     var cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
     var tx = new THREE.CanvasTexture(cv);
     (function paint() {
@@ -570,11 +563,11 @@ canvas#gl:active { cursor: grabbing; }
   // collision walls: every wall line, split at the doorways
   (function () {
     var i, gaps;
-    var zl = [Z0, Z0 + RD, Z0 + 2 * RD];
+    var zl = [Z0, Z0 + RD];
     zl.forEach(function (z, li) {
       var xs = X0, end = X0 + RW * COLS;
       var cuts = [];
-      if (li === 1) for (i = 0; i < COLS; i++) cuts.push(X0 + RW * (i + 0.5));
+      
       var a = xs;
       cuts.forEach(function (cc) { solid(a, cc - DW / 2, z - T, z + T); a = cc + DW / 2; });
       solid(a, end, z - T, z + T);
@@ -659,7 +652,7 @@ canvas#gl:active { cursor: grabbing; }
 
   var maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1;
   var loader = new THREE.TextureLoader();
-  var pickables = []; const envelopeTexture=(()=>{const c=document.createElement('canvas');c.width=256;c.height=176;const x=c.getContext('2d');x.fillStyle='#f9e8c8';x.fillRect(0,0,256,176);x.strokeStyle='#b59363';x.lineWidth=3;x.beginPath();x.moveTo(0,0);x.lineTo(128,100);x.lineTo(256,0);x.moveTo(0,176);x.lineTo(90,74);x.moveTo(256,176);x.lineTo(166,74);x.stroke();x.fillStyle='#a1394e';x.beginPath();x.arc(128,100,19,0,Math.PI*2);x.fill();return new THREE.CanvasTexture(c)})(); const hiddenLetters=[];letters.forEach((text,i)=>{const room=ROOMS[i%ROOMS.length],mesh=new THREE.Mesh(new THREE.PlaneGeometry(.9,.62),new THREE.MeshBasicMaterial({map:envelopeTexture,side:THREE.DoubleSide}));mesh.position.set(room.cx+(i<6?-2:2),1.3,room.cz-2.2);mesh.rotation.y=.25;mesh.userData.letter=i;scene.add(mesh);pickables.push(mesh);hiddenLetters.push(mesh)});
+  var pickables = []; const envelopeTexture=(()=>{const c=document.createElement('canvas');c.width=256;c.height=176;const x=c.getContext('2d');x.fillStyle='#f9e8c8';x.fillRect(0,0,256,176);x.strokeStyle='#b59363';x.lineWidth=3;x.beginPath();x.moveTo(0,0);x.lineTo(128,100);x.lineTo(256,0);x.moveTo(0,176);x.lineTo(90,74);x.moveTo(256,176);x.lineTo(166,74);x.stroke();x.fillStyle='#a1394e';x.beginPath();x.arc(128,100,19,0,Math.PI*2);x.fill();return new THREE.CanvasTexture(c)})(); const hiddenLetters=[];letters.forEach((text,i)=>{const room=ROOMS[i%ROOMS.length],mesh=new THREE.Mesh(new THREE.PlaneGeometry(.9,.62),new THREE.MeshBasicMaterial({map:envelopeTexture,side:THREE.DoubleSide}));mesh.position.set(-DIVIDER/2+1.5+(i%4)*(DIVIDER-3)/3,1.3,(i%2?1:-1)*(RD/4+1));mesh.rotation.y=.25;mesh.userData.letter=i;scene.add(mesh);pickables.push(mesh);hiddenLetters.push(mesh)});
   var loaded = 0;
 
   function frameH(n) { var a = ASP[n - 1]; return a >= 1.6 ? 1.45 : a >= 1 ? 1.75 : 2.1; }
@@ -697,7 +690,7 @@ canvas#gl:active { cursor: grabbing; }
       pm.map = tx; pm.color.set(0xffffff); pm.needsUpdate = true;
       loaded++; if (loaded >= 4) document.getElementById('loading').classList.add('gone');
     });
-    var y = 2.3;
+    var y = 2.05; if(side==='DN'){g.position.set(along,y,.16)} if(side==='DS'){g.position.set(along,y,-.16);g.rotation.y=Math.PI}
     if (side === 'N') { g.position.set(room.cx + along, y, room.cz - HZi); }
     if (side === 'S') { g.position.set(room.cx + along, y, room.cz + HZi); g.rotation.y = Math.PI; }
     if (side === 'E') { g.position.set(room.cx + HXi, y, room.cz + along); g.rotation.y = -Math.PI / 2; }
@@ -706,37 +699,13 @@ canvas#gl:active { cursor: grabbing; }
   }
 
   (function layout() {
-    var perRoom = TOTAL / ROOMS.length, n = 1;
-    ROOMS.forEach(function (room, ri) {
-      var last = Math.round(perRoom * (ri + 1));
-      var list = []; for (; n <= last; n++) list.push(n);
-      // free stretches of wall in this room
-      var segs = [];
-      ['N', 'E', 'S', 'W'].forEach(function (side) {
-        var L = (side === 'N' || side === 'S') ? RW - 2 * T : RD - 2 * T;
-        if (hasDoor(room, side)) {
-          segs.push({ side: side, a: -L / 2 + 0.5, b: -DW / 2 - 0.6 });
-          segs.push({ side: side, a: DW / 2 + 0.6, b: L / 2 - 0.5 });
-        } else segs.push({ side: side, a: -L / 2 + 0.5, b: L / 2 - 0.5 });
-      });
-      var cap = segs.reduce(function (s, g) { return s + (g.b - g.a); }, 0);
-      var ws = list.map(function (k) { return frameH(k) * ASP[k - 1] + 0.62; });
-      var total = ws.reduce(function (a, b) { return a + b; }, 0);
-      var idx = 0;
-      segs.forEach(function (sg, si) {
-        var len = sg.b - sg.a, share = total * len / cap, items = [], sum = 0;
-        while (idx < list.length && (si === segs.length - 1 || sum + ws[idx] / 2 <= share)) { items.push(idx); sum += ws[idx]; idx++; }
-        if (!items.length) return;
-        var sc = Math.min(1, (len - 0.3 * items.length) / sum);
-        var free = (len - sum * sc) / (items.length + 1), pos = sg.a;
-        items.forEach(function (k) {
-          var w = ws[k] * sc;
-          pos += free + w / 2;
-          addFrame(list[k], room, sg.side, pos, sc);
-          pos += w / 2;
-        });
-      });
-    });
+    const room=ROOMS[0], specs=[['DN',DIVIDER-1.2],['DS',DIVIDER-1.2],['N',RW-2.2],['S',RW-2.2],['E',RD-2.2],['W',RD-2.2]];
+    const capacity=specs.map(([side,len])=>Math.max(1,Math.floor(len/2.0))), totalCap=capacity.reduce((a,b)=>a+b,0);
+    const counts=capacity.map(c=>Math.floor(TOTAL*c/totalCap));let remaining=TOTAL-counts.reduce((a,b)=>a+b,0);
+    const order=capacity.map((c,i)=>({i,f:TOTAL*c/totalCap-counts[i]})).sort((a,b)=>b.f-a.f);
+    for(let j=0;j<remaining;j++)counts[order[j%order.length].i]++;
+    let n=1;
+    specs.forEach(([side,len],i)=>{const count=counts[i],step=len/Math.max(1,count),scale=Math.min(1,step/3.05);for(let j=0;j<count;j++)addFrame(n++,room,side,-len/2+step*(j+.5),scale)});
   })();
   setTimeout(function () { document.getElementById('loading').classList.add('gone'); }, 4500);
 
@@ -890,31 +859,16 @@ canvas#gl:active { cursor: grabbing; }
 
   var A=makeAvatar(options[0]), B=makeAvatar(options[1]);
   /* ---------- state ---------- */
-  var P = { x: -14, z: -3 };       // point between the two
+  var P = { x: -DIVIDER/2-1.6, z: -RD/4 };       // point between the two
   var heading = Math.PI;           // facing -z (toward the dark wall)
   var camYaw = 0, camPitch = 0.34, camDist = 5.4;
-  var camTarget = new THREE.Vector3(-14, 1.3, -3);
+  var camTarget = new THREE.Vector3(P.x, 1.3, P.z);
   var joy = { x: 0, y: 0 };
   var keys = {};
   var tour = false, wpIndex = 0;
-  var WAYPOINTS = (function () {
-    var R = ROOMS, w = [];
-    function C(i) { return R[i]; }
-    // top row, west to east
-    [0, 1, 2].forEach(function (i) {
-      var r = C(i);
-      if (i < 2) w.push([r.cx - 5, r.cz], [r.cx - 4, r.cz - 3], [r.cx + 4, r.cz - 3], [r.cx + 5, r.cz]);
-      else w.push([r.cx - 5, r.cz], [r.cx - 4, r.cz - 3], [r.cx + 4, r.cz - 3], [r.cx + 4, r.cz + 3], [r.cx, r.cz + 3]);
-    });
-    // bottom row, east to west
-    var r5 = C(5); w.push([r5.cx, r5.cz - 3], [r5.cx + 4, r5.cz - 3], [r5.cx + 4, r5.cz + 3], [r5.cx - 4, r5.cz + 3], [r5.cx - 4, r5.cz]);
-    var r4 = C(4); w.push([r4.cx + 5, r4.cz], [r4.cx + 4, r4.cz + 3], [r4.cx - 4, r4.cz + 3], [r4.cx - 5, r4.cz]);
-    var r3 = C(3); w.push([r3.cx + 5, r3.cz], [r3.cx + 4, r3.cz + 3], [r3.cx - 4, r3.cz + 3], [r3.cx - 4, r3.cz - 3], [r3.cx, r3.cz - 3]);
-    var r0 = C(0); w.push([r0.cx, r0.cz + 3]);
-    return w;
-  })();
+  var WAYPOINTS=[[-RW/2+2,-RD/4],[0,-RD/4],[RW/2-2,-RD/4],[RW/2-2,RD/4],[0,RD/4],[-RW/2+2,RD/4],[-RW/2+2,-RD/4]];
   var SIDE = 0.5;
-  var pos = { a: new THREE.Vector3(-14 - SIDE, 0, -3), b: new THREE.Vector3(-14 + SIDE, 0, -3) };
+  var pos = { a: new THREE.Vector3(P.x-SIDE,0,P.z), b: new THREE.Vector3(P.x+SIDE,0,P.z) };
   var hintEl = document.getElementById('hint');
   var moved = false;
 
