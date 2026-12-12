@@ -1,0 +1,6 @@
+# Дурсамжийн цэцэрлэг — борлуулалтын preview
+Run: `python -m http.server 4173 --directory dist`, open http://localhost:4173. Node 24: `node --test backend/test.mjs`.
+Production main, DNS, Cloudflare, Telegram unchanged. Frontend preview flag deliberately blocks real checkout. Do not remove until deployment review.
+Album: 6 themes, 20 frames, 15 fonts, 10 images, unlimited text within device/server size, sorting/cropping, collage, dates, three original synthesized melodies, envelope, IndexedDB autosave. Draft files persist locally until manually deleted. Backend cleanup applies to uploaded unpaid orders, not device drafts. Demo photos are stock, not customers.
+Backend candidate: derived from earlier locally saved worker; fourth tier 7900, same D1 payment code and Telegram callback. Mock tests only; no actual production comparison/deployment. story-checkout.mjs is an integration adapter, NOT wired to a live payment interface. Real bank flow, paid recipient links and 2h cleanup must be tested on real preview worker before enabling. Current browser preview may lack secure context so crypto test can fail; Node tests verify AES-GCM. No real orders or messages sent.
+PWA candidate caches only static public assets; installation and actual device compatibility unverified. Museum WebGL fallback is an interactive 2D carousel, not a replacement 3D engine.
