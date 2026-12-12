@@ -347,18 +347,16 @@ canvas#gl:active { cursor: grabbing; }
   }, { passive: true });
 
   function showFallback() {
-    var g = document.getElementById('fallbackGrid');if(g.children.length)return;
-    for (var n = 1; n <= TOTAL; n++) {
-      var im = document.createElement('img');
-      im.src = src(n); im.alt = 'Memory photo ' + n; im.loading = 'lazy';
-      (function (k) { im.addEventListener('click', function () { openViewer(k - 1); }); })(n);
-      g.appendChild(im);
-    }
-    document.getElementById('fallback').classList.add('on');
-    ['stick', 'tour', 'hint', 'loading'].forEach(function (id) { document.getElementById(id).style.display = 'none'; });
-    document.getElementById('gl').style.display = 'none';
+    var g=document.getElementById('fallbackGrid');if(g.children.length)return;
+    var wrap=document.getElementById('fallback');wrap.classList.add('on');wrap.style.maxWidth='none';
+    wrap.querySelector('p').textContent='Хөнгөн интерактив музей · Зургаа дарж томруулна. Авто аялал эсвэл товчоор танхимаар шилжинэ.';
+    g.style.cssText='columns:auto;display:flex;align-items:center;justify-content:center;gap:12px;perspective:1000px;min-height:55vh;overflow:hidden;background:radial-gradient(ellipse at top,#fff7e9,#d9c9bd 65%,#b6a193);border-radius:12px;box-shadow:inset 0 -40px 50px #8b786744;padding:18px 8px';
+    var idx=0,timer=null;function draw(){g.replaceChildren();[-1,0,1].forEach(function(off){var n=(idx+off+TOTAL)%TOTAL,im=document.createElement('img');im.src=src(n+1);im.alt='Дурсамж '+(n+1);im.style.cssText='width:'+(off===0?'58%':'18%')+';max-height:58vh;object-fit:contain;background:#f8efe1;padding:7px;border:5px ridge #ceab73;box-shadow:0 8px 20px #422c2355;transform:rotateY('+(-off*24)+'deg);cursor:pointer';im.onclick=function(){if(off){idx=n;draw()}else openViewer(n)};g.append(im)});counter.textContent=(idx+1)+' / '+TOTAL}
+    var bar=document.createElement('div');bar.style.cssText='display:flex;justify-content:center;align-items:center;gap:10px;margin:14px auto;flex-wrap:wrap';
+    var counter=document.createElement('span');function control(t,fn){var b=document.createElement('button');b.textContent=t;b.style.cssText='padding:12px 15px;background:#6a503b;color:#fff;border:0;border-radius:10px';b.onclick=fn;bar.append(b);return b}
+    control('Өмнөх',function(){idx=(idx+TOTAL-1)%TOTAL;draw()});bar.append(counter);control('Дараах',function(){idx=(idx+1)%TOTAL;draw()});var auto=control('Авто аялал',function(){if(timer){clearInterval(timer);timer=null;auto.textContent='Авто аялал'}else{timer=setInterval(function(){idx=(idx+1)%TOTAL;draw()},3500);auto.textContent='Зогсоох'}});
+    g.after(bar);draw();['stick','tour','hint','loading'].forEach(function(id){document.getElementById(id).style.display='none'});document.getElementById('gl').style.display='none';window.addEventListener('pagehide',function(){clearInterval(timer)});
   }
-
   if (typeof THREE === 'undefined') { showFallback(); return; }
 
   var canvas = document.getElementById('gl');
