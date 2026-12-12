@@ -90,7 +90,7 @@ const songs=['bells','wish','auld','lofi','none'];
 function normalize(x){return {to:String(x?.to||'').slice(0,40),from:String(x?.from||'').slice(0,40),message:String(x?.message||'').slice(0,240),theme:Number.isInteger(x?.theme)&&x.theme>=0&&x.theme<skins.length?x.theme:0,song:songs.includes(x?.song)?x.song:'bells'}}
 function encode(x){const a=new TextEncoder().encode(JSON.stringify(x));return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function decode(s){let b=s.replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b),x=>x.charCodeAt(0))))}
-if(location.hash.startsWith('#g=')&&location.hash.length<2500){try{state=normalize(decode(location.hash.slice(3)));recipient=true;document.body.classList.add('recipient')}catch{$('live').textContent='Мэндчилгээний холбоос буруу байна.'}}
+if((location.hash.startsWith('#g=')||location.hash.startsWith('#n='))&&location.hash.length<2500){try{const payload=decode(location.hash.slice(3));if(location.hash.startsWith('#n=')){if(!Array.isArray(payload)||payload.length!==5)throw Error('Invalid greeting');state=normalize({to:payload[0],from:payload[1],message:payload[2],theme:payload[3],song:songs[payload[4]]})}else state=normalize(payload);recipient=true;document.body.classList.add('recipient')}catch{$('live').textContent='Мэндчилгээний холбоос буруу байна.'}}
 
 /* Original 18 editorial card illustrations: deterministic, self-contained vector art. */
 const motifs=[
@@ -262,7 +262,7 @@ $('play').onclick=()=>playing?stop():play();function setChapter(n){$('art').setA
 function dismissCover(){openingSequence++;$('cover').hidden=true;$('cover').classList.remove('opening','opened');$('seal').disabled=false;$('seal').classList.remove('unwrapped')}
 function cover(){openingSequence++;setChapter(0);$('cover').dataset.theme=String(state.theme);$('seal').classList.remove('unwrapped');$('seal').disabled=false;$('coverName').textContent=state.to||'Танд зориулсан';$('cover').hidden=false;$('cover').classList.remove('opened','opening');stop()}
 $('previewBtn').onclick=()=>{cover();$('cover').scrollIntoView({block:'center',behavior:reduced?'auto':'smooth'})};$('seal').onclick=()=>{if($('seal').disabled)return;const seq=++openingSequence;$('seal').classList.add('unwrapped');$('seal').disabled=true;$('cover').classList.add('opening');openedAt=performance.now();setTimeout(()=>{if(seq!==openingSequence)return;$('cover').classList.add('opened');setChapter(1);setTimeout(()=>{if(seq!==openingSequence)return;$('cover').hidden=true;$('seal').disabled=false},reduced?0:800)},reduced?0:1200);if(!playing)play()};if(recipient)cover();else setChapter(3);
-function link(){return location.origin+location.pathname+'#g='+encode(normalize(state))}
+function link(){const x=normalize(state);return location.origin+location.pathname+'#n='+encode([x.to,x.from,x.message,x.theme,songs.indexOf(x.song)])}
 async function copy(){try{await navigator.clipboard.writeText(link());$('live').textContent='Холбоос хууллаа.'}catch{prompt('Холбоосоо хуулна уу',link())}}
 $('copyLink').onclick=copy;$('share').onclick=async()=>{if(navigator.share){try{await navigator.share({title:'Шинэ оны мэнд!',text:'Чамд зориулсан баярын мэндчилгээ ✦',url:link()});return}catch(e){if(e.name==='AbortError')return}}copy()};
 function download(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
