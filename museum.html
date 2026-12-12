@@ -193,6 +193,7 @@ body{background:#1b2421}#stage{background:#1b2421}
 #letter{top:calc(max(12px,env(safe-area-inset-top)) + 52px)}
 #museumExit{top:calc(max(12px,env(safe-area-inset-top)) + 104px)!important}
 #viewMode{top:calc(max(12px,env(safe-area-inset-top)) + 156px)}
+#galleryQuick{top:auto;bottom:calc(68px + env(safe-area-inset-bottom,0px));background:#e7c98f;color:#192219}
 .stick{width:132px;height:132px;background:#10231dcc;border-color:#e1c58a80}
 .stick i{width:46%;height:46%;margin:-23% 0 0 -23%;background:#e3c68d;border:1px solid #fff4d7}
 .hint{background:#11231de8;color:#fff1d5;font-size:13px;line-height:1.5;white-space:normal}
@@ -213,7 +214,7 @@ body{background:#1b2421}#stage{background:#1b2421}
   <canvas id="gl" aria-label="Хосын 3D музей"></canvas>
   <div class="ui title">Хайрын музей<small>Дурсамжийн нэгдсэн танхим</small></div>
   <button class="ui pill music" id="letter" type="button">♡ Захидал</button><button class="ui pill" id="museumExit" type="button" style="top:110px">Гарах ×</button>
-  <button class="ui pill" id="tour" type="button" aria-pressed="false">Авто аялал</button><button class="ui pill" id="viewMode" type="button" aria-pressed="false" aria-label="Зөвхөн үзмэр харах">Зураг төвтэй</button>
+  <button class="ui pill" id="tour" type="button" aria-pressed="false">Авто аялал</button><button class="ui pill" id="viewMode" type="button" aria-pressed="false" aria-label="Зөвхөн үзмэр харах">Зураг төвтэй</button><button class="ui pill" id="galleryQuick" type="button">Бүх зураг ↗</button>
   <div class="ui hint" id="hint">
     <span class="tc">Дугуйгаар алх · дэлгэцийг чирж эргэ · зургаа дар</span>
     <span class="kb">W A S D · дэлгэцийг чирж эргэ · зургаа дар</span>
@@ -364,6 +365,7 @@ body{background:#1b2421}#stage{background:#1b2421}
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
   document.getElementById('close').addEventListener('click', closeViewer);
+  document.getElementById('galleryQuick').addEventListener('click',function(){openViewer(0,this)});
   document.getElementById('expand').addEventListener('click', function () { setExpanded(!expanded); });
   document.getElementById('prev').addEventListener('click', function () { show(cur - 1); });
   document.getElementById('next').addEventListener('click', function () { show(cur + 1); });
@@ -405,9 +407,9 @@ body{background:#1b2421}#stage{background:#1b2421}
   var canvas = document.getElementById('gl');
   var renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false });
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: innerWidth>=800, alpha: false, powerPreference: 'high-performance' });
   } catch (err) { showFallback(); return; }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, innerWidth<800?1.15:1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, innerWidth<800?1:1.35));
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.setClearColor(0x25322a, 1);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
 
@@ -728,7 +730,7 @@ body{background:#1b2421}#stage{background:#1b2421}
       badge.userData.index = n - 1; pickables.push(badge);
     }
     loader.load(tsrc(n), function (tx) {
-      tx.encoding = THREE.sRGBEncoding; tx.anisotropy = maxAniso;
+      const im=tx.image, limit=innerWidth<800?1024:1536;if(im&&Math.max(im.width,im.height)>limit){const c=document.createElement('canvas'),k=limit/Math.max(im.width,im.height);c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);tx.image=c;tx.needsUpdate=true;} tx.encoding = THREE.sRGBEncoding; tx.anisotropy = Math.min(maxAniso,2);
       pm.map = tx; pm.color.set(0xffffff); pm.needsUpdate = true;
       loaded++; if (loaded >= 4) document.getElementById('loading').classList.add('gone');
     });
@@ -902,7 +904,7 @@ body{background:#1b2421}#stage{background:#1b2421}
   /* ---------- state ---------- */
   var P = { x: -DIVIDER/2-1.6, z: -RD/4 };       // point between the two
   var heading = Math.PI;           // facing -z (toward the dark wall)
-  var compact=innerWidth<650||innerWidth/innerHeight<.85; var camYaw=0, camPitch=compact?.48:.36,camDist=compact?7.6:6.2, actualYaw=camYaw;let artMode=false,avatarScale=1;const viewMode=document.getElementById('viewMode');viewMode.addEventListener('click',()=>{artMode=!artMode;viewMode.setAttribute('aria-pressed',String(artMode));viewMode.textContent=artMode?'Хосын дүр':'Зураг төвтэй';viewMode.setAttribute('aria-label',artMode?'Хосын дүр харуулах':'Зөвхөн үзмэр харах')});
+  var compact=innerWidth<650||innerWidth/innerHeight<.85; var camYaw=0, camPitch=compact?.48:.36,camDist=compact?7.6:6.2, actualYaw=camYaw;let artMode=false,avatarScale=1, cameraRangeSmooth=camDist;const viewMode=document.getElementById('viewMode');viewMode.addEventListener('click',()=>{artMode=!artMode;viewMode.setAttribute('aria-pressed',String(artMode));viewMode.textContent=artMode?'Хосын дүр':'Зураг төвтэй';viewMode.setAttribute('aria-label',artMode?'Хосын дүр харуулах':'Зөвхөн үзмэр харах')});
   var camTarget = new THREE.Vector3(P.x, 1.3, P.z);
   var joy = { x: 0, y: 0 };
   var keys = {};
@@ -971,8 +973,8 @@ body{background:#1b2421}#stage{background:#1b2421}
   });
   canvas.addEventListener('pointermove', function (e) {
     if (!drag || e.pointerId !== drag.id) return;
-    camYaw -= (e.clientX - drag.x) * 0.0065;
-    camPitch = Math.max(0.12, Math.min(0.75, camPitch + (e.clientY - drag.y) * 0.004));
+    if(tour)setTour(false); camYaw -= (e.clientX - drag.x) * 0.0048;
+    camPitch = Math.max(-0.15, Math.min(0.65, camPitch + (e.clientY - drag.y) * 0.003));
     drag.x = e.clientX; drag.y = e.clientY;
   });
   canvas.addEventListener('pointerup', function (e) {
@@ -1040,7 +1042,7 @@ body{background:#1b2421}#stage{background:#1b2421}
   }
   function frame(now) {
     if(document.getElementById('fallback').classList.contains('on'))return;requestAnimationFrame(frame);
-    var dt = Math.min(0.05, (now - last) / 1000); last = now;if(!cinemaReduced&&cinematicLights.length){cinematicLights.forEach(([light,intensity],i)=>{const t=Math.max(0,Math.min(1,(now-cinematicStart-i*100)/900));light.intensity=intensity*(.25+.75*t*t*(3-2*t));});if(now-cinematicStart>900+cinematicLights.length*100)cinematicLights=[];}
+    var dt = Math.min(0.075, (now - last) / 1000); last = now;if(!cinemaReduced&&cinematicLights.length){cinematicLights.forEach(([light,intensity],i)=>{const t=Math.max(0,Math.min(1,(now-cinematicStart-i*100)/900));light.intensity=intensity*(.25+.75*t*t*(3-2*t));});if(now-cinematicStart>900+cinematicLights.length*100)cinematicLights=[];}
     var frozen = viewer.classList.contains('open')||letterDialog.open;hiddenLetters.forEach((mesh,i)=>{mesh.position.y=1.3+Math.sin(now/900+i)*.09;mesh.rotation.y=.25+Math.sin(now/1400+i)*.16});
 
     var ix = joy.x, iy = joy.y;
@@ -1095,25 +1097,27 @@ body{background:#1b2421}#stage{background:#1b2421}
     else {
       var kk = Math.min(1, dt * 2.2);
       lookOff += (0 - lookOff) * kk;
-      if (!drag) { camDist += ((compact?7.6:6.2)-camDist)*kk; if(!tour)camPitch+=((compact?.48:.36)-camPitch)*kk; }
+      if (!drag) camDist += ((compact?7.6:6.2)-camDist)*kk;
     }
     var cx = (pos.a.x + pos.b.x) / 2, cz = (pos.a.z + pos.b.z) / 2;
     camTarget.x += (cx - camTarget.x) * Math.min(1, dt * 6);
     camTarget.z += (cz - camTarget.z) * Math.min(1, dt * 6);
     // Keep a useful view near walls: choose a clear orbit direction instead of pushing the camera into the avatars.
+    // Keep the requested viewing direction stable; shorten the boom rather than rotate at walls.
     var cp=Math.cos(camPitch),sp=Math.sin(camPitch),wanted=camDist*cp;
     function clearance(yaw){const dx=Math.sin(yaw),dz=Math.cos(yaw);let safe=wanted;for(const box of SOLIDS){let lo=0,hi=wanted;for(const [p,v,min,max] of [[camTarget.x,dx,box.x0-.23,box.x1+.23],[camTarget.z,dz,box.z0-.23,box.z1+.23]]){if(Math.abs(v)<1e-8){if(p<min||p>max){lo=1;hi=0;break}}else{const t1=(min-p)/v,t2=(max-p)/v;lo=Math.max(lo,Math.min(t1,t2));hi=Math.min(hi,Math.max(t1,t2));}}if(lo<=hi&&hi>=0)safe=Math.min(safe,Math.max(.2,lo-.18));}return safe}
-    let yaw=camYaw,dist=clearance(yaw),minView=compact?4.6:3.2;
-    if(dist<minView){let best=-Infinity;for(let j=-8;j<=8;j++){const candidate=camYaw+j*Math.PI/8,d=clearance(candidate),score=Math.min(d,minView+1.2)-Math.abs(j)*.20;if(score>best){best=score;yaw=candidate;dist=d}}}
-    actualYaw+=angDiff(yaw,actualYaw)*Math.min(1,dt*7);let clear=clearance(actualYaw);if(clear<minView&&dist>=minView){actualYaw=yaw;clear=dist}
-    const cameraRange=Math.min(wanted,clear);var camX=camTarget.x+Math.sin(actualYaw)*cameraRange,camZ=camTarget.z+Math.cos(actualYaw)*cameraRange,camY=Math.min(RH-.35,1.3+sp*camDist+(compact?.3:0));
-    // In very tight areas use a wider view and hide oversized foreground figures until clearance returns.
-    const close=cameraRange<minView;A.root.visible=B.root.visible=!artMode&&cameraRange>(compact?2.6:1.65);
-    const desiredScale=compact?Math.min(.94,Math.max(.54,cameraRange/5.4)):Math.min(1,Math.max(.72,cameraRange/3.8));avatarScale+=(desiredScale-avatarScale)*Math.min(1,dt*7);A.root.scale.setScalar(avatarScale);B.root.scale.setScalar(avatarScale);
-    const fov=compact?(close?84:73):(close?74:56);if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
-    camera.position.set(camX, camY, camZ);
-    camera.lookAt(camTarget.x+lookNx*lookOff,(compact?1.32:1.15)+lookOff*.16,camTarget.z+lookNz*lookOff);
-
+    actualYaw+=angDiff(camYaw,actualYaw)*Math.min(1,dt*12);
+    const safe=clearance(actualYaw);
+    cameraRangeSmooth=Math.min(safe,cameraRangeSmooth+(safe-cameraRangeSmooth)*Math.min(1,dt*5));
+    const close=cameraRangeSmooth<(compact?3.5:2.7), eyeView=artMode||close;
+    A.root.visible=B.root.visible=!eyeView;
+    const range=eyeView?0:cameraRangeSmooth;
+    const camX=camTarget.x+Math.sin(actualYaw)*range,camZ=camTarget.z+Math.cos(actualYaw)*range;
+    const camY=eyeView?1.85:Math.min(RH-.35,1.3+sp*range+(compact?.3:0));
+    const fov=compact?74:60;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
+    camera.position.set(camX,camY,camZ);
+    if(eyeView){const gaze=6;camera.lookAt(camX-Math.sin(actualYaw)*gaze,camY-Math.sin(camPitch-.25)*gaze,camZ-Math.cos(actualYaw)*gaze);}
+    else camera.lookAt(camTarget.x+lookNx*lookOff,1.85+lookOff*.12,camTarget.z+lookNz*lookOff);
     try{renderer.render(scene,camera);document.getElementById('loading').classList.add('gone')}catch(err){console.error(err);showFallback();return}
   }
   requestAnimationFrame(frame);
