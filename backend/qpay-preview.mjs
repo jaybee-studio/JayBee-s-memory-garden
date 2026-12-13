@@ -1,0 +1,105 @@
+const prices=[39900,79900,149900], max=4800000;
+const HEX=/^[a-f0-9]{64}$/;
+const magic=new TextEncoder().encode('MGGIFT01');
+const digest=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',typeof v==='string'?new TextEncoder().encode(v):v)),x=>x.toString(16).padStart(2,'0')).join('');
+const match=x=>typeof x==='string'&&HEX.test(x);
+const call=(e,sql,...args)=>e.GARDEN_DB.prepare(sql).bind(...args);
+const find=(e,h)=>call(e,'SELECT * FROM qpay_orders WHERE token_hash=?',h).first();
+const json=(v,s=200,h={})=>Response.json(v,{status:s,headers:{...h,'Cache-Control':'no-store'}});
+const usefulUrls=x=>Array.isArray(x)?x.filter(v=>v&&typeof v.name==='string'&&typeof v.link==='string'&&/^[a-z][a-z0-9+-]{1,25}:\/\//i.test(v.link)&&! /^(javascript|data|file|blob|chrome|intent|ftp):/i.test(v.link)).slice(0,24).map(v=>({name:v.name.slice(0,60),link:v.link.slice(0,2500)})):[];
+export function provider(key,request=fetch){
+ const call=async(suffix,opt={})=>{
+  if(!key)throw Error('missing Verify secret');
+  const r=await request('https://api.verify.mn/qpay/invoices'+suffix,{...opt,redirect:'error',signal:AbortSignal.timeout(8000),headers:{...opt.headers,Authorization:'Bearer '+key}});
+  if(!r.ok)throw Error('provider unavailable');return r.json();
+ };
+ return {create:(code,amount)=>call('',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':code},body:JSON.stringify({amount,description:'Dursamj '+code})}),check:id=>call('/'+encodeURIComponent(id))};
+}
+export function qpayPreview({now=Date.now,getProvider=e=>provider(e.VERIFY_API_KEY),telegram=async(e,r)=>{
+ if(!e.BOT_TOKEN||!e.CHAT_ID)throw Error('missing Telegram configuration');
+ const response=await fetch('https://api.telegram.org/bot'+e.BOT_TOKEN+'/sendMessage',{method:'POST',redirect:'error',signal:AbortSignal.timeout(7000),headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:e.CHAT_ID,text:'Дурсамжийн цэцэрлэг · QPay төлөгдсөн ✅\nЗахиалга: '+r.code+'\nДүн: '+r.amount+'₮'})});
+ const j=await response.json();if(!response.ok||j.ok!==true)throw Error('Telegram rejected');
+}}={}){
+ async function notify(e,row){
+  if(!row.paid||row.tg_state!==0)return;
+  const claimed=await call(e,'UPDATE qpay_orders SET tg_state=1 WHERE token_hash=? AND tg_state=0 AND paid IS NOT NULL',row.token_hash).run();
+  if(claimed.meta.changes!==1)return;
+  try{await telegram(e,row);await call(e,'UPDATE qpay_orders SET tg_state=2 WHERE token_hash=? AND tg_state=1',row.token_hash).run();}
+  catch{await call(e,'UPDATE qpay_orders SET tg_state=3 WHERE token_hash=? AND tg_state=1',row.token_hash).run();}
+ }
+ // 1=unconfirmed send (e.g. interrupted request), 3=failed; inspect manually, never blindly duplicate.
+ async function verify(e,row){
+  if(!row.invoice||row.paid)return row;
+  const p=await getProvider(e).check(row.invoice),paid=Date.parse(p.paidAt);
+  if(p.invoiceId!==row.invoice||p.amount!==row.amount||!['OPEN','PAID','EXPIRED'].includes(p.status))throw Error('invoice mismatch');
+  if(p.status==='PAID'){
+   if(!Number.isFinite(paid)||paid<row.created-1000||paid>row.expires||paid>now()+60000)throw Error('timestamp mismatch');
+   await call(e,'UPDATE qpay_orders SET paid=? WHERE token_hash=? AND invoice=? AND amount=? AND paid IS NULL',paid,row.token_hash,row.invoice,row.amount).run();
+   return find(e,row.token_hash);
+  }
+  return row;
+ }
+ const show=r=>({ok:true,code:r.code,amount:r.amount,status:r.paid?'paid':r.expires<=now()?'expired':'pending',ready:!!r.ready,expiresAt:r.expires,qr:r.paid||r.expires<=now()?null:r.qr,urls:r.paid||r.expires<=now()?[]:JSON.parse(r.urls||'[]')});
+ return {
+ async fetch(req,e,ctx={}){
+  const p=new URL(req.url).pathname;
+  if(!p.startsWith('/garden/qpay/'))return null;
+  const o=req.headers.get('Origin'),h={'Access-Control-Allow-Origin':o&&o===e.QPAY_ORIGIN?o:'null','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Vary':'Origin'};
+  const reply=(v,s)=>json(v,s,h);
+  if(e.QPAY_PREVIEW!=='enabled'||!e.QPAY_ORIGIN||!e.GARDEN_DB||!e.QPAY_GIFTS)return reply({ok:false},404);
+  if(o!==e.QPAY_ORIGIN)return reply({ok:false},403);
+  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:h});
+  if(req.method!=='POST'||!/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||''))return reply({ok:false},405);
+  if(!req.body)return reply({ok:false},400);
+  try{
+   let size=0,parts=[];const lim=p.endsWith('/upload')?6450000:4096;
+   const reader=req.body.getReader();while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>lim){await reader.cancel();return reply({ok:false},413);}parts.push(value);}
+   const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}
+   const b=JSON.parse(new TextDecoder().decode(bytes));
+   if(p.endsWith('/gift')){
+    if(!match(b.share))return reply({ok:false},400);
+    const r=await call(e,'SELECT code FROM qpay_orders WHERE share_hash=? AND paid IS NOT NULL AND ready=1',await digest(b.share)).first();
+    if(!r)return reply({ok:false},404);
+    const object=await e.QPAY_GIFTS.get(r.code);
+    return object?new Response(object.body,{headers:{...h,'Cache-Control':'no-store','Content-Type':'application/octet-stream'}}):reply({ok:false},503);
+   }
+   if(!match(b.token))return reply({ok:false},400);
+   const th=await digest(b.token);let row=await find(e,th);
+   if(p.endsWith('/begin')){
+    if(!match(b.share)||!Number.isInteger(b.tier)||!prices[b.tier]||b.consent!==true)return reply({ok:false},400);
+    const sh=await digest(b.share);
+    if(!row){await call(e,'INSERT INTO qpay_orders(token_hash,code,share_hash,amount,tier,created) VALUES(?,?,?,?,?,?) ON CONFLICT(token_hash) DO NOTHING',th,'QMG-'+crypto.randomUUID().replaceAll('-',''),sh,prices[b.tier],b.tier,now()).run();row=await find(e,th);}
+    if(row.share_hash!==sh||row.tier!==b.tier)return reply({ok:false},409);
+    if(!row.invoice){
+     const inv=await getProvider(e).create(row.code,row.amount), exp=Date.parse(inv.expiresAt);
+     if(typeof inv.invoiceId!=='string'||! /^[A-Za-z0-9_-]{8,128}$/.test(inv.invoiceId)||inv.amount!==row.amount||!Number.isFinite(exp)||exp<=now()||exp>now()+25*3600000)throw Error('invalid invoice');
+     const qr=typeof inv.qrImage==='string'&&/^[A-Za-z0-9+/=]{64,300000}$/.test(inv.qrImage)?inv.qrImage:null;
+     await call(e,'UPDATE qpay_orders SET invoice=?,expires=?,qr=?,urls=? WHERE token_hash=? AND invoice IS NULL',inv.invoiceId,exp,qr,JSON.stringify(usefulUrls(inv.urls)),th).run();
+     row=await find(e,th);if(row.invoice!==inv.invoiceId)throw Error('invoice conflict');
+    }
+   }
+   if(!row?.invoice)return reply({ok:false},404);
+   if(p.endsWith('/begin')||p.endsWith('/status')){
+    row=await verify(e,row);if(ctx.waitUntil)ctx.waitUntil(notify(e,row));else await notify(e,row);
+    return reply(show(row));
+   }
+   if(!p.endsWith('/upload'))return reply({ok:false},404);
+   if(!row.paid)return reply({ok:false},403);
+   if(!match(b.share)||row.share_hash!==await digest(b.share)||typeof b.cipher!=='string'||b.cipher.length>6400000)return reply({ok:false},400);
+   const data=Uint8Array.from(atob(b.cipher),x=>x.charCodeAt(0));
+   if(data.length<36||data.length>max||!magic.every((v,i)=>v===data[i]))return reply({ok:false},400);
+   const sha=await digest(data);
+   await call(e,'UPDATE qpay_orders SET payload_hash=? WHERE token_hash=? AND paid IS NOT NULL AND payload_hash IS NULL',sha,th).run();
+   row=await find(e,th);if(row.payload_hash!==sha)return reply({ok:false},409);
+   if(!row.ready){await e.QPAY_GIFTS.put(row.code,data,{httpMetadata:{contentType:'application/octet-stream'}});await call(e,'UPDATE qpay_orders SET ready=1 WHERE token_hash=? AND payload_hash=?',th,sha).run();}
+   return reply(show(await find(e,th)));
+  }catch{return reply({ok:false},502);}
+ },
+ async scheduled(e){
+  if(e.QPAY_PREVIEW!=='enabled'||!e.GARDEN_DB)return;
+  const {results}=await call(e,'SELECT * FROM qpay_orders WHERE (paid IS NULL AND invoice IS NOT NULL AND expires>=?) OR (paid IS NOT NULL AND tg_state=0) ORDER BY created LIMIT 30',now()-86400000).all();
+  for(const row of results)try{await notify(e,await verify(e,row));}catch{}
+ }
+ };
+}
+export default qpayPreview();

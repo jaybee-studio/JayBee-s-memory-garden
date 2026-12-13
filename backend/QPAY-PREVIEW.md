@@ -1,0 +1,8 @@
+# QPay pay-first preview — not deployed
+Source only; original Telegram checkout and two-hour pending photo retention are untouched. The only new Telegram message is a paid QPay order reference and its amount, without customer details or manual confirmation. The notify claim limits duplicate sends; state 1 or 3 means uncertain or failed and requires review. Telegram does not gate payment or fulfilment.
+
+Run `node --test backend/qpay-preview.test.mjs` (Node 24). Tests use synthetic Verify responses, local SQLite with a D1-shaped adapter, in-memory storage and fake Telegram. Includes native Garden seal/unseal.
+    
+Staging only: dispatch /garden/qpay/* to the new module on a separate Cloudflare Worker; bind isolated D1 with qpay-preview.sql and a private R2 bucket. Set QPAY_ORIGIN to that preview site's exact origin. Set QPAY_PREVIEW_API to its Worker URL in the preview site's qpay-config.mjs. Use an injected mock provider and Telegram sink first; do not use the payment key or real bot in this step. Default config stays disabled in main, and this review branch does not publish a deployment.
+
+Before any real payment: enforce authenticated pilot access and server-side invoice cap and rate limit; confirm no-charge phone browser flow and recovery for deleted browser data; check D1 and R2 binding, full provider responses and refund path; limit pilot to one separately approved capped real invoice. Create VERIFY_API_KEY as a Cloudflare Worker Secret (not a plain text variable, source, or chat); the owner enters the rotated key directly. Keep production off until account settlement, recipient delivery and notification are confirmed. Don't queue a real Telegram test or real payment merely because these offline tests pass.
