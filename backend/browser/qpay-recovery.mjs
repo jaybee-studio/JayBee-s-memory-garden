@@ -12,7 +12,13 @@ db.exec(readFileSync('./backend/qpay-preview.sql','utf8'));
 const d1={prepare(sql){const stmt=db.prepare(sql);return {bind(...a){return {async first(){return stmt.get(...a)||null},async run(){return {meta:stmt.run(...a)}},async all(){return {results:stmt.all(...a)}}}}}}};
 const objects=new Map(), invoices=new Map();let begins=0,tg=0,failNext=false,attempts=0,clock=Date.now;
 const simulate={create(code,amount){begins++;const invoiceId='localmock-'+begins,record={invoiceId,amount,status:'OPEN',expiresAt:new Date(Date.now()+86400000).toISOString(),urls:[{name:'Mock bank',link:'bankmock://invoice/'+invoiceId}]};invoices.set(invoiceId,record);return record;},check:id=>invoices.get(id)};
-const worker=qpayPreview({now:()=>clock(),admit:async()=>true,getProvider:()=>simulate,telegram:async()=>{tg++}});
+let challengeEnabled=false,widgetLoads=0;
+const admitted=new Set();
+const worker=qpayPreview({now:()=>clock(),admit:async(_e,_req,b,hash)=>{
+ if(!challengeEnabled||admitted.has(hash))return true;
+ if(b.challenge!=='synthetic-turnstile-proof')return false;
+ admitted.add(hash);return true;
+},getProvider:()=>simulate,telegram:async()=>{tg++}});
 // Host only this isolated local fixture. All non-local browser requests are blocked below.
 const srv=createServer(async(req,res)=>{try{
  const u=new URL(req.url,origin);
@@ -22,7 +28,7 @@ const srv=createServer(async(req,res)=>{try{
   const out=await worker.fetch(new Request(u,{method:req.method,headers:{Origin:origin,'Content-Type':req.headers['content-type']||'application/json'},...(b.length&&{body:b})}),env);
   res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()));return;
  }
- if(u.pathname==='/qpay-config.mjs'){res.writeHead(200,{'content-type':'text/javascript'});res.end('export const QPAY_PREVIEW_API = '+JSON.stringify(origin));return;}
+ if(u.pathname==='/qpay-config.mjs'){res.writeHead(200,{'content-type':'text/javascript','Cache-Control':'no-store'});res.end('export const QPAY_PREVIEW_API = '+JSON.stringify(origin)+'; export const QPAY_TURNSTILE_SITE_KEY='+JSON.stringify(challengeEnabled?'mock-site-key123':'')+';');return;}
  const target=resolve(join(process.cwd(),u.pathname==='/'?'index.html':'.'+u.pathname));if(!target.startsWith(process.cwd()+'/')){res.writeHead(403).end();return;}
  readFile(target,(e,data)=>{if(e){res.writeHead(404).end();return}res.writeHead(200,{'content-type':({'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.json':'application/json'})[extname(target)]||'application/octet-stream'}).end(data)});
 }catch{res.writeHead(500).end()}});
@@ -33,7 +39,12 @@ let browser;try{
  browser=await chromium.launch({...(process.env.CHROMIUM_EXECUTABLE&&{executablePath:process.env.CHROMIUM_EXECUTABLE}),args:['--no-sandbox']});
  async function context(mobile){
   const c=await browser.newContext(mobile?devices['Pixel 7']:{});
-  await c.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());return c;
+  await c.route('**/*',r=>{
+   if(r.request().url()==='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'){
+    widgetLoads++;return r.fulfill({contentType:'text/javascript',body:`window.turnstile={render(el,p){if(p.action!=='qpay_begin')throw Error('action');const b=document.createElement('button');b.type='button';b.textContent='Complete mock challenge';b.onclick=()=>p.callback('synthetic-turnstile-proof');el.append(b);return 'mock';},remove(){}};`});
+   }
+   return r.request().url().startsWith(origin+'/')?r.continue():r.abort();
+  });return c;
  }
  const sender=await context(true), receiver=await context(true), p=await sender.newPage();let lastUrl='';
  async function start(tier,photos,plan){
@@ -99,5 +110,21 @@ let browser;try{
  const revised=await unseal([...objects.values()].at(-1).buffer,firstLink.split('.').at(-1));assert.equal(revised.memories.length,1);assert.equal(revised.names,forever);assert.equal(revised.letter,'Хүлээн авагчид зориулсан жишээ захидал');
  await viewer.reload();await viewer.locator('#giftAccess form button').click();await viewer.getByText(forever+' · Цэцэрлэг бэлэн').waitFor();
  console.log('PASS premium lifetime 174900: owner-only photo replacement updates same recipient link, preserves metadata and retires exactly prior synthetic object; encrypted backup offered.');
+ assert.equal(widgetLoads,0,'off makes no calls to Turnstile');
+ const existingOwner=lastUrl;challengeEnabled=true;
+ const reopening=await (await context(true)).newPage();await reopening.goto(existingOwner);
+ await reopening.getByRole('link',{name:'Бэлгээ нээх',exact:true}).waitFor({timeout:12000});
+ assert.equal(widgetLoads,0,'already paid recovery does not load a widget even when configured');
+ const expected=begins;
+ const checkout=start(2,1,'days7');
+ await p.getByRole('button',{name:'Complete mock challenge'}).waitFor({timeout:16000});
+ assert.equal(begins,expected,'no invoice is created by bypassing the configured widget');
+ assert.equal(widgetLoads,1);
+ await p.getByRole('button',{name:'Complete mock challenge'}).click();
+ await checkout;assert.equal(begins,expected+1);assert.equal([...invoices.values()].at(-1).amount,134910);
+ pay();await p.getByRole('link',{name:'Бэлгээ нээх',exact:true}).waitFor({timeout:12000});
+ assert.equal(widgetLoads,1,'QR and paid states never bootstrap another widget');
+ console.log('PASS optional Turnstile: zero off/recovery requests; server refuses until the buyer completes the mock widget; one invoice afterwards.');
+
 
 }finally{await browser?.close();srv.close();}
