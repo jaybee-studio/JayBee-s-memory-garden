@@ -93,7 +93,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid #e5c89a;outline-offset
 .panel .actions{display:grid;grid-template-columns:1fr 1fr;margin-top:20px}
 .actions button{background:#201a21;color:#f5e8d3;border:1px solid #bda47f55;box-shadow:none;font-size:13px;min-height:44px;padding:11px 14px;font-weight:550}
 .actions button:hover:not(:disabled){background:#382831;border-color:#e5c89a}
-.actions button.primary,.chapter button{color:#281820;background:linear-gradient(120deg,#fae5bd,#c6a36c);border:1px solid #edd5a7;font-weight:700}
+.actions button.primary:hover:not(:disabled){background:linear-gradient(120deg,#fff0d2,#dfbd85);color:#281820;border-color:#f1d4a2}.actions button.primary,.chapter button{color:#281820;background:linear-gradient(120deg,#fae5bd,#c6a36c);border:1px solid #edd5a7;font-weight:700}
 .preview .actions{width:min(100%,410px);display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .preview .actions button{width:100%;min-width:0}
 .preview #videoCancel:not([hidden]),.preview #videoProgress:not([hidden]){grid-column:1/-1}
@@ -293,8 +293,8 @@ function royalGlobe(s,t){
  ctx.fillStyle=grad(cx-r,cy-r,cx+r,cy+r,'#39272a','#6a3b43','#170c19');ctx.fillRect(cx-r,cy-r,r*2,r*2);
  if(photo){let scale=Math.max(r*2/photo.width,r*2/photo.height);ctx.drawImage(photo,cx-photo.width*scale/2,cy-photo.height*scale/2,photo.width*scale,photo.height*scale)}
  else if(royalBackdrop.complete&&royalBackdrop.naturalWidth){
-  const im=royalBackdrop,iw=im.naturalWidth,ih=im.naturalHeight;const crop=Math.min(iw,ih*.58);
-  ctx.drawImage(im,iw-crop,ih*.035,crop,crop,cx-r,cy-r,r*2,r*2);
+  const im=royalBackdrop,iw=im.naturalWidth,ih=im.naturalHeight;const crop=Math.min(iw*.66,ih*.45);
+  ctx.drawImage(im,iw-crop,ih*.042,crop,crop,cx-r,cy-r,r*2,r*2);
   ctx.fillStyle='#3b0e1a15';ctx.fillRect(cx-r,cy-r,2*r,2*r);
  }
  const shadow=ctx.createRadialGradient(cx-80,cy-90,r*.3,cx,cy,r);shadow.addColorStop(0,'#fff3d000');shadow.addColorStop(.7,'#fff3d000');shadow.addColorStop(1,'#0c050cc2');ctx.fillStyle=shadow;ctx.fillRect(cx-r,cy-r,2*r,2*r);
