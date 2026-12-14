@@ -14,7 +14,7 @@ const objects=new Map(), invoices=new Map();let begins=0,tg=0,failNext=false,att
 const simulate={create(code,amount){begins++;const invoiceId='localmock-'+begins,record={invoiceId,amount,status:'OPEN',expiresAt:new Date(Date.now()+86400000).toISOString(),urls:[{name:'Mock bank',link:'bankmock://invoice/'+invoiceId}]};invoices.set(invoiceId,record);return record;},check:id=>invoices.get(id)};
 let challengeEnabled=false,widgetLoads=0;
 const admitted=new Set();
-let receipts=0; const worker=qpayPreview({receiptTransport:async()=>{receipts++;return {http:201,body:{status:'ISSUED',amount:39900,ddtd:'1'.repeat(33),lottery:'QA 12345678',qrData:'12345678901234567890'}}},now:()=>clock(),admit:async(_e,_req,b,hash)=>{
+let receipts=0; const worker=qpayPreview({allowLegacyCheckoutWithoutReceiptEmail:true,receiptTransport:async()=>{receipts++;return {http:201,body:{status:'ISSUED',amount:39900,ddtd:'1'.repeat(33),lottery:'QA 12345678',qrData:'12345678901234567890'}}},now:()=>clock(),admit:async(_e,_req,b,hash)=>{
  if(!challengeEnabled||admitted.has(hash))return true;
  if(b.challenge!=='synthetic-turnstile-proof')return false;
  admitted.add(hash);return true;
@@ -56,6 +56,7 @@ let browser;try{
   },{tier,photos});
   if(plan)await p.getByRole('combobox',{name:'Бэлгийн холбоосын хугацаа'}).selectOption(plan);
   await p.locator('[data-qpay-consent]').check();
+  await p.getByLabel('Имэйл', {exact:true}).fill('buyer@example.invalid');await p.getByLabel('Имэйлээ дахин шалгаж бичнэ үү').fill('buyer@example.invalid');await p.getByLabel(/Зөвхөн энэ худалдан авалтын И-баримтыг/).check();
   await p.getByRole('button',{name:'QPay-ээр төлөх'}).click();
   await p.getByText('QPay төлбөр хүлээгдэж байна.').waitFor({timeout:15000});
   lastUrl=p.url();assert.match(lastUrl,/#qpay=/);return data;

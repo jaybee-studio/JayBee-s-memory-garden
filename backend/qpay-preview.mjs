@@ -1,3 +1,4 @@
+import {qpayEmailStatus,stageQpayEmail,qpayEmailJob,validQpayEmail} from './qpay-receipt-email.mjs';
 import {issueQpayReceipt,qpayReceiptEnabled,qpayReceiptTransport} from './qpay-ebarimt.mjs';
 import {qpayAdmission} from './qpay-admission.mjs';
 import {qpaySupabaseStore} from './qpay-supabase-store.mjs';
@@ -29,7 +30,7 @@ export function provider(key,request=fetch){
  };
  return {create:(code,amount)=>call('',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':code},body:JSON.stringify({amount,description:'JayBee Studio · '+code})}),check:id=>call('/'+encodeURIComponent(id))};
 }
-export function qpayPreview({now=Date.now,receiptTransport=qpayReceiptTransport,admit=qpayAdmission,getProvider=e=>provider(e.VERIFY_API_KEY),telegram=async(e,r)=>{
+export function qpayPreview({now=Date.now,allowLegacyCheckoutWithoutReceiptEmail=false,receiptEmailTransports=null,receiptTransport=qpayReceiptTransport,admit=qpayAdmission,getProvider=e=>provider(e.VERIFY_API_KEY),telegram=async(e,r)=>{
  if(!e.BOT_TOKEN||!e.CHAT_ID)throw Error('missing Telegram configuration');
  const response=await fetch('https://api.telegram.org/bot'+e.BOT_TOKEN+'/sendMessage',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:e.CHAT_ID,text:'Дурсамжийн цэцэрлэг · QPay төлөгдсөн ✅\nЗахиалга: '+r.code+'\nДүн: '+r.amount+'₮'})});
  const j=await response.json();if(!response.ok||j.ok!==true||String(j.result?.chat?.id)!==String(e.CHAT_ID))throw Error('Telegram rejected');
@@ -105,7 +106,10 @@ export function qpayPreview({now=Date.now,receiptTransport=qpayReceiptTransport,
    }
    if(!match(b.token))return reply({ok:false},400);
    const th=await digest(b.token);let row=await find(e,th);
-   if(p.endsWith('/receipt'))return await issueQpayReceipt(e,row,reply,now(),receiptTransport);
+   if(p.endsWith('/receipt')){
+    if(e.QPAY_RECEIPT_EMAIL_PREVIEW==='synthetic_only'&&row&&await call(e,'SELECT 1 AS ok FROM qpay_receipt_email WHERE code=?',row.code).first())return reply({ok:false,reason:'receipt_email_managed'},409);
+    return await issueQpayReceipt(e,row,reply,now(),receiptTransport);
+   }
    if(p.endsWith('/begin')){
     if(!match(b.share)||!Number.isInteger(b.tier)||!prices[b.tier])return reply({ok:false},400);
     if(!row&&b.share===b.token)return reply({ok:false},400);
@@ -117,6 +121,8 @@ export function qpayPreview({now=Date.now,receiptTransport=qpayReceiptTransport,
     if(!row?.invoice&&(b.consent!==true||b.consentVersion!==QPAY_CONSENT_VERSION))return reply({ok:false,reason:'consent_required'},400);
     if(!row?.invoice){
      if(e.QPAY_NEW_SALES!=='enabled')return reply({ok:false,reason:'new_sales_paused'},503);
+     if(!allowLegacyCheckoutWithoutReceiptEmail&&qpayEmailStatus(e,receiptEmailTransports)!=='enabled')return reply({ok:false,reason:'receipt_email_unavailable'},503);
+     if(!allowLegacyCheckoutWithoutReceiptEmail&&!row&&!validQpayEmail(b))return reply({ok:false,reason:'receipt_email_required'},400);
      const capacity=capacityBytes(e);
      if(capacity==null||capacity<max*(plan==='lifetime'?3:2))return reply({ok:false,reason:row?'capacity_reserved':'capacity_unreserved'},503);
      if(!await admit(e,req,b,th,now()))return reply({ok:false,reason:'admission_required'},429);
@@ -134,6 +140,7 @@ export function qpayPreview({now=Date.now,receiptTransport=qpayReceiptTransport,
     }
     if(row.share_hash!==sh||row.tier!==b.tier||((row.gift_plan??null)!==plan&&!(row.invoice&&row.gift_plan==null&&b.plan===undefined))||(b.recovery!==undefined&&row.recovery_cipher!==b.recovery&&!row.ready))return reply({ok:false},409);
     if(!row.invoice){
+     if(!allowLegacyCheckoutWithoutReceiptEmail&&!await stageQpayEmail(e,row,b,now()))return reply({ok:false,reason:'receipt_email_required'},400);
      const budget=capacityBytes(e);
      if(budget==null)return reply({ok:false,reason:'capacity_reserved'},503);
      const reserved=await call(e,`SELECT ${reservedSlots} AS n FROM qpay_orders WHERE storage_released_at IS NULL`).first();
@@ -215,6 +222,7 @@ export function qpayPreview({now=Date.now,receiptTransport=qpayReceiptTransport,
  },
  async scheduled(e){
   if(e.QPAY_PREVIEW!=='enabled'||!e.GARDEN_DB)return;
+  await qpayEmailJob(e,receiptEmailTransports,verify,now()).catch(()=>console.error('Receipt email reconciliation did not complete'));
   const {results}=await call(e,'SELECT * FROM qpay_orders WHERE (paid IS NULL AND invoice IS NOT NULL AND expires>=?) OR (paid IS NOT NULL AND tg_state=0) ORDER BY created LIMIT 30',now()-86400000).all();
   for(const row of results)try{await notify(e,await verify(e,row));}catch{}
  }

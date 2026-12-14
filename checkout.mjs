@@ -76,7 +76,7 @@ receiptButton.onclick=async()=>{
   receiptNote.textContent=rendered?'И-баримтаа одоо бүртгүүлээрэй. QR болон сугалааны дугаар дахин харагдахгүй.':'Баримт өмнө үүссэн. Энэ удаа QR, сугалааны дугаар ирээгүй. Тусламж авахдаа захиалгын дугаараа хэлээрэй.';
  }catch(err){
   if(!dialog.open||current!==qSession?.token||epoch!==receiptEpoch)return;
-  receiptNote.textContent=err.reason==='receipt_retry'?'И-баримт түр үүссэнгүй. 30 секундын дараа энэ товчоор дахин оролдож болно.':'И-баримтын төлөв тодорхойгүй эсвэл үйлчилгээ түр ажиллахгүй байна. Дахин төлөхгүй. Тусламж авахдаа захиалгын дугаараа хэлээрэй.';
+  receiptNote.textContent=err.reason==='receipt_email_managed'?'И-баримтыг захиалгын имэйл хаяг руу илгээхээр бүртгэсэн. Ирэхгүй бол спам хавтсаа шалгаад захиалгын кодоор тусламж аваарай.':err.reason==='receipt_retry'?'И-баримт түр үүссэнгүй. 30 секундын дараа энэ товчоор дахин оролдож болно.':'И-баримтын төлөв тодорхойгүй эсвэл үйлчилгээ түр ажиллахгүй байна. Дахин төлөхгүй. Тусламж авахдаа захиалгын дугаараа хэлээрэй.';
  }finally{if(current===qSession?.token&&epoch===receiptEpoch){receiptBusy=false;receiptButton.disabled=false;}}
 };
 
@@ -92,6 +92,11 @@ planSelect.value='days30';planField.append(planSelect);qChooser.prepend(planFiel
 const planNote=document.createElement('p');planNote.hidden=true;planField.after(planNote);
 function showPlanNote(){const plan=QPAY_PREMIUM_PLANS[planSelect.value];planNote.textContent=plan.days?('Бэлэг бэлэн болсон өдрөөс '+plan.days+' хоног идэвхтэй. Хугацаа дуусахаас өмнө шифрлэсэн файлаа татаж авч болно.'):'Үйлчилгээ ажиллаж байх хугацаанд бэлгийн холбоос идэвхтэй; жил бүр сунгалтын төлбөр авахгүй. Захиалагч хувийн холбоосоор зургаа солино.';}
 planSelect.onchange=showPlanNote;qChooser.append(qb);
+const receiptEmailFields=document.createElement('fieldset');receiptEmailFields.innerHTML='<legend>И-баримт авах имэйл</legend><label>Имэйл <input type="email" maxlength="254" autocomplete="email"></label><label>Имэйлээ дахин шалгаж бичнэ үү <input type="email" maxlength="254" autocomplete="off"></label><label><input type="checkbox"> Зөвхөн энэ худалдан авалтын И-баримтыг миний имэйлд Verify.MN-ээр дамжуулж илгээхийг зөвшөөрч байна. Сурталчилгаа явуулахгүй.</label>';
+qChooser.insertBefore(receiptEmailFields,qb);
+const [receiptEmail,receiptEmailConfirm,receiptEmailConsent]=receiptEmailFields.querySelectorAll('input');
+let receiptEmailStart=null;
+dialog.addEventListener('close',()=>{receiptEmail.value='';receiptEmailConfirm.value='';receiptEmailConsent.checked=false;receiptEmailStart=null;});
 const qConsent=qChooser.querySelector('[data-qpay-consent]'),qStartNote=qChooser.querySelector('[role=status]');
 if(QPAY_PREVIEW_API){
  form.before(qChooser,manual);
@@ -100,6 +105,7 @@ if(QPAY_PREVIEW_API){
 function prepareQPurchase(){
  if(!QPAY_PREVIEW_API)return;
  const available=!!model&&model.tier===selected.tier;
+ receiptEmail.value='';receiptEmailConfirm.value='';receiptEmailConsent.checked=false;receiptEmailStart=null;
  manual.hidden=false;manual.open=!available;qChooser.hidden=!available;qConsent.checked=false;qStartNote.textContent='';
  const premium=available&&selected.tier===2;planField.hidden=!premium;planNote.hidden=!premium;
  planSelect.disabled=false;planSelect.value='days30';showPlanNote();
@@ -185,7 +191,7 @@ async function qPoll(id){
    const d=await readQDraft();
    if(!d?.recovery){qInfo('Энэ холбоосоор захиалга олдсонгүй. Мөнгө шилжүүлэхгүй. Анх ашигласан хөтчөөс нээнэ үү.');return;}
    const proof=oneChallengeProof();triedProof=!!proof.challenge;
-   j=await qpayCall(QPAY_PREVIEW_API,'begin',{token:qSession.token,share:qSession.share,tier:d.tier,...(d.plan?{plan:d.plan}:{}),recovery:d.recovery,consent:d.consentVersion===QPAY_CONSENT_VERSION,consentVersion:d.consentVersion,...proof});
+   j=await qpayCall(QPAY_PREVIEW_API,'begin',{token:qSession.token,share:qSession.share,tier:d.tier,...(d.plan?{plan:d.plan}:{}),...(receiptEmailStart||{}),recovery:d.recovery,consent:d.consentVersion===QPAY_CONSENT_VERSION,consentVersion:d.consentVersion,...proof});
   }
   if(id!==qSeq)return;
   renderQ(j);
@@ -211,7 +217,7 @@ async function qPoll(id){
  }catch(err){
   if(id===qSeq){
    qInfo(err.message);
-   if(err.reason==='new_sales_paused')return;
+   if(['new_sales_paused','receipt_email_unavailable','receipt_email_required'].includes(err.reason))return;
    if(err.reason==='admission_required'){if(triedProof){if(qChallenge)qRetryProof.hidden=false;}else requestChallenge(pay,true);return;}
   }
  }
@@ -268,6 +274,10 @@ qb.onclick=async()=>{
  if(qChallenge?.visible&&!qProof)return;
  if(busy||!QPAY_PREVIEW_API||!selected||!model||model.tier!==selected.tier){if(!busy&&QPAY_PREVIEW_API)qStartNote.textContent='Эхлээд өөрийн зургаар цэцэрлэгээ үүсгэнэ үү.';return;}
  const f=new FormData(form);if(!qConsent.checked||f.get('website')){qStartNote.textContent='Үргэлжлүүлэхийн тулд зөвшөөрлөө тэмдэглэнэ үү.';return;}
+ if(!qSession){
+  const address=receiptEmail.value.trim();if(!address||!receiptEmail.validity.valid||receiptEmailConfirm.value.trim()!==address||!receiptEmailConsent.checked){qStartNote.textContent='И-баримт авах имэйлээ ижил бичээд зөвшөөрлөө тэмдэглэнэ үү.';return;}
+  receiptEmailStart={receiptEmail:address,receiptEmailConfirmed:address,receiptEmailConsent:'receipt-email-v1'};
+ }
  busy=true;qb.disabled=true;submit.disabled=true;planSelect.disabled=true;
  qStartNote.textContent='Зургуудыг таны төхөөрөмж дээр бэлтгэж байна…';
  let triedProof=false;
@@ -282,9 +292,10 @@ qb.onclick=async()=>{
   const d=await readQDraft();
   const proof=oneChallengeProof();triedProof=!!proof.challenge;
   const j=await qpayCall(QPAY_PREVIEW_API,'begin',{token:qSession.token,share:qSession.share,tier:d.tier,...(d.plan?{plan:d.plan}:{}),recovery:d.recovery,consent:d.consentVersion===QPAY_CONSENT_VERSION,consentVersion:d.consentVersion,...proof});
+  receiptEmail.value='';receiptEmailConfirm.value='';receiptEmailStart=null;
   qStartNote.textContent='';renderQ(j);void qPoll(++qSeq);
  }catch(err){
-  if(err.reason==='capacity_unreserved'&&qSession){const token=qSession.token;qSession=null;sessionDraft=null;history.replaceState(null,'',location.pathname+location.search);await saveDraft(token,null).catch(()=>{});manual.open=true;}
+  if(['capacity_unreserved','receipt_email_unavailable','receipt_email_required'].includes(err.reason)&&qSession){const token=qSession.token;qSession=null;sessionDraft=null;history.replaceState(null,'',location.pathname+location.search);await saveDraft(token,null).catch(()=>{});manual.open=true;}
   qStartNote.textContent=err.message||'Захиалгыг түр эхлүүлж чадсангүй.';
   if(err.reason==='admission_required'&&qChallenge&&!triedProof)setTimeout(()=>{if(dialog.open&&!busy)requestChallenge(qChooser,false);},0);
  }

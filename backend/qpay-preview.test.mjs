@@ -13,7 +13,7 @@ function rig({receiptTransport}={}) {
  let now=then,paid=false,amount=79900,telegrams=0,creates=0,failNotice=false,failUpload=false,failDelete=false;
  const r2=new Map(), env={QPAY_PREVIEW:'enabled',QPAY_NEW_SALES:'enabled',QPAY_CAPACITY_BYTES:'96000000',QPAY_ORIGIN:origin,GARDEN_DB:d1,QPAY_GIFTS:{async put(k,v){if(failUpload){failUpload=false;throw Error('storage transient')}r2.set(k,v);},async get(k){return r2.has(k)?{body:r2.get(k)}:null},async delete(k){if(failDelete)throw Error('delete pending');r2.delete(k);}}};
  const provider={create(){creates++;return {invoiceId:'invoice-test-01',amount,expiresAt:new Date(then+86400000).toISOString(),qrImage:'A'.repeat(64)}},check(){return {invoiceId:'invoice-test-01',amount,status:paid?'PAID':now>=then+86400000?'EXPIRED':'OPEN',paidAt:paid?new Date(now).toISOString():null}}};
- const worker=qpayPreview({now:()=>now,...(receiptTransport&&{receiptTransport}),admit:async()=>true,getProvider:()=>provider,telegram:async()=>{telegrams++;if(failNotice)throw Error('not sent')}});
+ const worker=qpayPreview({allowLegacyCheckoutWithoutReceiptEmail:true,now:()=>now,...(receiptTransport&&{receiptTransport}),admit:async()=>true,getProvider:()=>provider,telegram:async()=>{telegrams++;if(failNotice)throw Error('not sent')}});
  const post=async(route,data,o=origin)=>await worker.fetch(new Request(origin+'/garden/qpay/'+route,{method:'POST',headers:{Origin:o,'Content-Type':'application/json'},body:JSON.stringify(data)}),env);
  return {post,env,worker,db,r2,counts:()=>[creates,telegrams],change:newState=>{({now=now,paid=paid,amount=amount,failNotice=failNotice,failUpload=failUpload,failDelete=failDelete}=newState)}};
 }
