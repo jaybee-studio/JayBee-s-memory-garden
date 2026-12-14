@@ -5,7 +5,7 @@ export function createQpayChallenge(siteKey,api,dom=document,world=window){
  if(!api||typeof siteKey!=='string'||!/^[A-Za-z0-9_-]{10,128}$/.test(siteKey))return null;
  let loading=null,version=0,widget=null,callback=null;
  const box=dom.createElement('div'),holder=dom.createElement('div'),hint=dom.createElement('p'),retry=dom.createElement('button');
- box.hidden=true;box.className='qpayGuardHidden';box.style.margin='12px 0';hint.setAttribute('role','status');
+ box.hidden=true;box.className='qpayGuardHidden qpayChallenge';box.tabIndex=-1;box.style.margin='12px 0';hint.setAttribute('role','status');
  retry.type='button';retry.className='btn';retry.hidden=true;retry.classList.add('qpayGuardHidden');retry.textContent='Шалгалтыг дахин нээх';
  box.append(hint,holder,retry);
  function load(){
@@ -40,5 +40,5 @@ export function createQpayChallenge(siteKey,api,dom=document,world=window){
   }catch{fail();}
  }
  retry.onclick=()=>{if(callback)void start();};
- return {show(parent,then){if(!parent?.isConnected)return;parent.append(box);callback=then;void start();},hide,get visible(){return !box.hidden;}};
+ return {show(parent,then){if(!parent?.isConnected)return;const button=parent.querySelector(':scope > button');if(button)parent.insertBefore(box,button);else parent.append(box);callback=then;void start();box.scrollIntoView({block:'nearest'});},hide,focus(){box.scrollIntoView({block:'nearest'});box.focus({preventScroll:true});},get visible(){return !box.hidden;}};
 }
