@@ -36,3 +36,12 @@ test('no accidental enablement or outgoing credentials to another host',()=>{
  assert.equal(qpaySupabaseStore({...env,SUPABASE_URL:'https://example.net'}),null);
  assert.equal(qpaySupabaseStore({...env,SUPABASE_URL:'http://exampleproject.supabase.co'}),null);
 });
+test('replacement v1 writes and reads its own object key with immutable storage',async()=>{
+ const paths=[], versioned=key.slice(0,key.lastIndexOf('/'))+'/v1/'+hash;
+ const storage=qpaySupabaseStore(env,async(url,opts)=>{paths.push(new URL(url).pathname);if(opts.method==='GET')return new Response(bytes);if(opts.method==='DELETE')assert.deepEqual(JSON.parse(opts.body),{prefixes:[versioned+'.mgarden']});return Response.json({});});
+ await storage.put(versioned,bytes);
+ assert.deepEqual(new Uint8Array(await new Response((await storage.get(versioned)).body).arrayBuffer()),bytes);
+ await storage.delete(versioned);
+ assert.ok(paths.slice(0,2).every(p=>p.endsWith('/v1/'+hash+'.mgarden')));
+ await assert.rejects(storage.delete(versioned.replace('/v1/','/v0/')));
+});

@@ -28,7 +28,7 @@ const srv=createServer(async(req,res)=>{try{
 }catch{res.writeHead(500).end()}});
 await new Promise(r=>srv.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+srv.address().port;
-const env={QPAY_PREVIEW:'enabled',QPAY_CAPACITY_BYTES:'48000000',QPAY_ORIGIN:origin,GARDEN_DB:d1,QPAY_GIFTS:{async put(k,v){attempts++;if(failNext){failNext=false;throw Error('mock transient error')};objects.set(k,v);},async get(k){return objects.has(k)?{body:objects.get(k)}:null}}};
+const env={QPAY_PREVIEW:'enabled',QPAY_CAPACITY_BYTES:'48000000',QPAY_ORIGIN:origin,GARDEN_DB:d1,QPAY_GIFTS:{async put(k,v){attempts++;if(failNext){failNext=false;throw Error('mock transient error')};objects.set(k,v);},async get(k){return objects.has(k)?{body:objects.get(k)}:null},async delete(k){objects.delete(k);}}};
 let browser;try{
  browser=await chromium.launch({...(process.env.CHROMIUM_EXECUTABLE&&{executablePath:process.env.CHROMIUM_EXECUTABLE}),args:['--no-sandbox']});
  async function context(mobile){
@@ -36,13 +36,14 @@ let browser;try{
   await c.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());return c;
  }
  const sender=await context(true), receiver=await context(true), p=await sender.newPage();let lastUrl='';
- async function start(tier,photos){
+ async function start(tier,photos,plan){
   await p.goto('about:blank');await p.goto(origin+'/');await p.waitForFunction(()=>typeof window.openMemoryOrder==='function');
   const data=await p.evaluate(({tier,photos})=>{
    const c=document.createElement('canvas');c.width=640;c.height=480;const ctx=c.getContext('2d');ctx.fillStyle='#517794';ctx.fillRect(0,0,640,480);ctx.fillStyle='white';ctx.fillRect(0,0,210,240);
    const photo=c.toDataURL('image/jpeg',.88);const names='Туршилтын цэцэрлэг '+photos;const m={tier,names,letter:'Хүлээн авагчид зориулсан жишээ захидал',since:'2026-01-01',memories:Array.from({length:photos},(_,i)=>({imageUrl:photo,title:'Жишээ зураг '+(i+1),date:'2026-01-01',story:'QA'}))};
    window.openMemoryOrder(['Нандин дурсамж','Хайрын музей','Мөнхийн цэцэрлэг'][tier],['39 900₮','79 900₮','149 900₮'][tier],'QA',m);return names;
   },{tier,photos});
+  if(plan)await p.getByRole('combobox',{name:'Бэлгийн холбоосын хугацаа'}).selectOption(plan);
   await p.locator('[data-qpay-consent]').check();
   await p.getByRole('button',{name:'QPay-ээр төлөх'}).click();
   await p.getByText('QPay төлбөр хүлээгдэж байна.').waitFor({timeout:15000});
@@ -67,7 +68,7 @@ let browser;try{
  const namesLost=await start(0,1);pay();
  const jpeg=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=400;c.height=400;const ctx=c.getContext('2d');ctx.fillStyle='#a37d56';ctx.fillRect(0,0,400,400);return c.toDataURL('image/jpeg').split(',')[1];});
  const lost=await context(true), l=await lost.newPage();await p.goto('about:blank');await l.goto(lastUrl);
- const chooser=l.locator('#mgPayment form input[type=file]');
+ const chooser=l.locator('#mgPayment form input[type=file]:visible');
  await chooser.waitFor({timeout:12000});
  await chooser.setInputFiles({name:'qa-image.jpg',mimeType:'image/jpeg',buffer:Buffer.from(jpeg,'base64')});
  await l.getByRole('button',{name:'Бэлгээ үргэлжлүүлж үүсгэх'}).click();
@@ -86,4 +87,17 @@ let browser;try{
  await p.getByRole('link',{name:'Бэлгээ нээх',exact:true}).waitFor({timeout:18000});
  assert.deepEqual([begins,tg,objects.size],[5,5,5]);
  console.log('PASS late payment: no QR after expiry, draft survives, timely bank settlement recognized without recharging.');
+ clock=Date.now;
+ const forever=await start(2,2,'lifetime');assert.equal([...invoices.values()].at(-1).amount,174900);pay();
+ const link=p.getByRole('link',{name:'Бэлгээ нээх',exact:true});await link.waitFor({timeout:18000});
+ const firstLink=await link.getAttribute('href');const old=[...objects.keys()].at(-1);
+ const viewer=await receiver.newPage();await viewer.goto(firstLink);await viewer.locator('#giftAccess form button').click();
+ await viewer.getByText(forever+' · Цэцэрлэг бэлэн').waitFor();assert(await viewer.getByRole('button',{name:'Шифрлэсэн файл татах'}).isVisible());assert.equal(await viewer.getByRole('button',{name:'Зургаа солих'}).count(),0);
+ const upload=p.locator('#mgPayment form input[type=file]:visible');await upload.setInputFiles({name:'replacement.jpg',mimeType:'image/jpeg',buffer:Buffer.from(jpeg,'base64')});await p.locator('#mgPayment form input[type=checkbox]:visible').check();
+ await p.getByRole('button',{name:'Зургаа солих',exact:true}).click();await p.getByText('Зургууд шинэчлэгдлээ. Бэлгийн линк хэвээрээ.').waitFor({timeout:18000});
+ assert.equal(await link.getAttribute('href'),firstLink);assert.equal(objects.has(old),false);assert.deepEqual([begins,tg,objects.size],[6,6,6]);
+ const revised=await unseal([...objects.values()].at(-1).buffer,firstLink.split('.').at(-1));assert.equal(revised.memories.length,1);assert.equal(revised.names,forever);assert.equal(revised.letter,'Хүлээн авагчид зориулсан жишээ захидал');
+ await viewer.reload();await viewer.locator('#giftAccess form button').click();await viewer.getByText(forever+' · Цэцэрлэг бэлэн').waitFor();
+ console.log('PASS premium lifetime 174900: owner-only photo replacement updates same recipient link, preserves metadata and retires exactly prior synthetic object; encrypted backup offered.');
+
 }finally{await browser?.close();srv.close();}

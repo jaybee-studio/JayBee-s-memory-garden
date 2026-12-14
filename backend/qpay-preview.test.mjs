@@ -9,12 +9,12 @@ const origin='https://isolated.example', token='a'.repeat(64), share='b'.repeat(
 function rig() {
  const db=new DatabaseSync(':memory:');db.exec(readFileSync(new URL('./qpay-preview.sql',import.meta.url),'utf8'));
  const d1={prepare(sql){const stmt=db.prepare(sql);return {bind(...a){return {async first(){return stmt.get(...a)||null},async run(){return {meta:stmt.run(...a)}},async all(){return {results:stmt.all(...a)}}}}}}};
- let now=then,paid=false,amount=79900,telegrams=0,creates=0,failNotice=false,failUpload=false;
- const r2=new Map(), env={QPAY_PREVIEW:'enabled',QPAY_CAPACITY_BYTES:'48000000',QPAY_ORIGIN:origin,GARDEN_DB:d1,QPAY_GIFTS:{async put(k,v){if(failUpload){failUpload=false;throw Error('storage transient')}r2.set(k,v);},async get(k){return r2.has(k)?{body:r2.get(k)}:null}}};
+ let now=then,paid=false,amount=79900,telegrams=0,creates=0,failNotice=false,failUpload=false,failDelete=false;
+ const r2=new Map(), env={QPAY_PREVIEW:'enabled',QPAY_CAPACITY_BYTES:'48000000',QPAY_ORIGIN:origin,GARDEN_DB:d1,QPAY_GIFTS:{async put(k,v){if(failUpload){failUpload=false;throw Error('storage transient')}r2.set(k,v);},async get(k){return r2.has(k)?{body:r2.get(k)}:null},async delete(k){if(failDelete)throw Error('delete pending');r2.delete(k);}}};
  const provider={create(){creates++;return {invoiceId:'invoice-test-01',amount,expiresAt:new Date(then+86400000).toISOString(),qrImage:'A'.repeat(64)}},check(){return {invoiceId:'invoice-test-01',amount,status:paid?'PAID':now>=then+86400000?'EXPIRED':'OPEN',paidAt:paid?new Date(now).toISOString():null}}};
  const worker=qpayPreview({now:()=>now,getProvider:()=>provider,telegram:async()=>{telegrams++;if(failNotice)throw Error('not sent')}});
  const post=async(route,data,o=origin)=>await worker.fetch(new Request(origin+'/garden/qpay/'+route,{method:'POST',headers:{Origin:o,'Content-Type':'application/json'},body:JSON.stringify(data)}),env);
- return {post,env,worker,db,r2,counts:()=>[creates,telegrams],change:newState=>{({now=now,paid=paid,amount=amount,failNotice=failNotice,failUpload=failUpload}=newState)}};
+ return {post,env,worker,db,r2,counts:()=>[creates,telegrams],change:newState=>{({now=now,paid=paid,amount=amount,failNotice=failNotice,failUpload=failUpload,failDelete=failDelete}=newState)}};
 }
 const begin={token,share,tier:1,consent:true,consentVersion:QPAY_CONSENT_VERSION};
 const sample={tier:1,names:'Жишээ А & Б',letter:'Туршилт',since:'2020-01-01',memories:[{imageUrl:'data:image/jpeg;base64,AA=='}]};
@@ -125,4 +125,76 @@ test('Verify provider descriptions include brand and the same idempotency key',a
   return Response.json({invoiceId:'mock-0000'});
  });
  assert.equal((await p.create('QMG-code',79900)).invoiceId,'mock-0000');
+});
+const day=86400000;
+const premium=(plan)=>({...begin,tier:2,...(plan?{plan}:{})});
+test('server prices each premium plan, defaults to 30 days, rejects invalid and nonpremium retention',async()=>{
+ for(const [requested,actual,amount] of [[undefined,'days30',149900],['days7','days7',134910],['days30','days30',149900],['lifetime','lifetime',174900]]){
+  const t=rig();t.change({amount});
+  const j=await (await t.post('begin',{...premium(requested),amount:100})).json();
+  assert.equal(j.amount,amount);assert.equal(j.plan,actual);
+  const otherPlan=actual==='days7'?'days30':'days7';
+  assert.equal((await t.post('begin',premium(otherPlan))).status,409);
+  assert.equal((await t.post('begin',premium(requested))).status,200);
+  assert.deepEqual(t.counts(),[1,0]);
+ }
+ const t=rig();
+ assert.equal((await t.post('begin',premium('toString'))).status,400);
+ assert.equal((await t.post('begin',{...begin,plan:'lifetime'})).status,400);
+ assert.deepEqual(t.counts(),[0,0]);
+});
+test('seven- and thirty-day links expire exactly at ready + duration, not checkout/payment',async()=>{
+ for(const [plan,days,amount] of [['days7',7,134910],['days30',30,149900]]){
+  const t=rig(),{cipher}=await encrypt({...sample,tier:2});
+  t.change({amount});await t.post('begin',premium(plan));
+  t.change({now:then+3600000,paid:true});await t.post('status',{token});
+  const readyAt=then+2*day;t.change({now:readyAt});
+  const finished=await (await t.post('upload',{token,share,cipher})).json();
+  assert.equal(finished.giftExpiresAt,readyAt+days*day);
+  assert.equal((await t.post('replace',{token,share,cipher,revision:0,consent:true,consentVersion:QPAY_CONSENT_VERSION})).status,403);
+  t.change({now:readyAt+days*day-1});assert.equal((await t.post('gift',{share})).status,200);
+  t.change({now:readyAt+days*day});assert.equal((await t.post('gift',{share})).status,410);
+  const owner=await (await t.post('status',{token})).json();assert.equal(owner.giftExpired,true);assert.equal(owner.status,'paid');
+  assert.equal(t.r2.size,1,'expiry does not delete any object');
+  assert.deepEqual(t.counts(),[1,1]);
+ }
+});
+test('existing old premium links and other tiers do not receive a new expiry',async()=>{
+ const t=rig();const {cipher}=await encrypt({...sample,tier:2});
+ t.change({amount:149900});await t.post('begin',premium());t.change({paid:true});await t.post('status',{token});
+ t.db.exec('UPDATE qpay_orders SET gift_plan=NULL'); // Simulate the additive migration's legacy row.
+ await t.post('upload',{token,share,cipher});t.change({now:then+1000*day});
+ assert.equal((await t.post('gift',{share})).status,200);
+ assert.equal((await (await t.post('status',{token})).json()).giftExpiresAt,null);
+ const another=rig();await another.post('begin',begin);another.change({paid:true});await another.post('status',{token});await another.post('upload',{token,share,cipher});another.change({now:then+1000*day});
+ assert.equal((await another.post('gift',{share})).status,200);
+});
+test('lifetime requires double reservation and only the authenticated owner can atomically replace',async()=>{
+ const t=rig();t.env.QPAY_CAPACITY_BYTES='4800000';t.change({amount:174900});
+ assert.equal((await t.post('begin',premium('lifetime'))).status,503);
+ t.env.QPAY_CAPACITY_BYTES='9600000';assert.equal((await t.post('begin',premium('lifetime'))).status,200);
+ assert.equal((await t.post('begin',{...begin,token:'c'.repeat(64),share:'d'.repeat(64)})).status,503);
+ const original={...sample,tier:2}, first=await encrypt(original);
+ const changed={...original,memories:[{imageUrl:'data:image/jpeg;base64,AQ==',title:'Шинэ зураг'}]};
+ const sameKey=await seal(changed,first.r.code);const updated=Buffer.from(await sameKey.bytes.arrayBuffer()).toString('base64');
+ const swap={token,share,revision:0,cipher:updated,consent:true,consentVersion:QPAY_CONSENT_VERSION};
+ assert.equal((await t.post('replace',swap)).status,403);
+ t.change({paid:true});await t.post('status',{token});await t.post('upload',{token,share,cipher:first.cipher});
+ t.change({now:then+1000*day});
+ assert.equal((await t.post('replace',{...swap,token:share})).status,404);
+ assert.equal((await t.post('replace',{...swap,share:'e'.repeat(64)})).status,403);
+ assert.equal((await t.post('replace',{...swap,consent:false})).status,400);
+ t.change({failUpload:true});
+ assert.equal((await t.post('replace',swap)).status,502);
+ assert.deepEqual(await unseal(await (await t.post('gift',{share})).arrayBuffer(),first.r.code),original);
+ const unrelated=await seal({...changed,letter:'Other'},first.r.code);
+ assert.equal((await t.post('replace',{...swap,cipher:Buffer.from(await unrelated.bytes.arrayBuffer()).toString('base64')})).status,409);
+ t.change({failDelete:true});
+ const swapped=await (await t.post('replace',swap)).json();assert.equal(swapped.revision,1);assert.equal(swapped.retirementPending,true);
+ assert.equal(t.r2.size,2);assert.deepEqual(await unseal(await (await t.post('gift',{share})).arrayBuffer(),first.r.code),changed);
+ t.change({failDelete:false});
+ const again=await (await t.post('replace',swap)).json();assert.equal(again.revision,1);assert.equal(again.retirementPending,false);assert.equal(t.r2.size,1);
+ assert.equal((await t.post('replace',{...swap,cipher:first.cipher})).status,409);
+ assert.deepEqual(await unseal(await (await t.post('gift',{share})).arrayBuffer(),first.r.code),changed);
+ assert.deepEqual(t.counts(),[1,1]);
 });

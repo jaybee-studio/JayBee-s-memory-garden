@@ -1,6 +1,6 @@
 // Optional QPay storage adapter for the existing private delivery bucket.
 // Only its own QPay namespace can be read, written or deleted.
-const qpayKey=/^qpay\/QMG-[a-f0-9]{32}\/[a-f0-9]{64}$/;
+const qpayKey=/^qpay\/QMG-[a-f0-9]{32}\/(?:v[1-9]\d{0,8}\/)?[a-f0-9]{64}$/;
 const maxEncrypted=4800000;
 const sha=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join('');
 export function qpaySupabaseStore(env,request=fetch){
