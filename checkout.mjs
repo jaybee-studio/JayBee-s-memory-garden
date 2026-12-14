@@ -59,6 +59,10 @@ const qVisibility=document.createElement('style');qVisibility.textContent=`
 #mgOrder .qpayCheckout > .btn{width:100%;margin-top:12px;text-align:center}
 #mgOrder .qpayScan{display:grid;justify-items:center;text-align:center;padding:16px;margin:12px 0;background:#fff;border:1px solid #e1d6ca;border-radius:16px;color:#24382d}
 #mgOrder .qpayScan img{display:block;max-width:100%;height:auto;padding:12px;image-rendering:pixelated}
+#mgOrder section.qpayAppLinks{padding:14px;margin:0 0 12px;background:#fff;border:1px solid #e1d6ca;border-radius:16px;color:#24382d}
+#mgOrder section.qpayAppLinks h3{margin:0;font-size:1rem}
+#mgOrder section.qpayAppLinks p{margin:9px 0 0}
+#mgOrder section.qpayAppLinks a{min-height:44px;display:inline-flex;align-items:center}
 #mgOrder .qpayAppLinks div{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
 @media(max-width:420px){#mgOrder{padding:16px}#mgOrder .qpayCheckout{padding:13px}}
 `;document.head.append(qVisibility);
@@ -207,8 +211,18 @@ function renderQ(j){
   if(/^iVBORw0KGgo[A-Za-z0-9+/=]{53,299989}$/.test(encoded)){const image=document.createElement('img');image.src='data:image/png;base64,'+encoded;image.alt='Энэ захиалгын QPay төлбөрийн QR код';image.width=260;image.height=260;image.onerror=()=>{image.remove();noQR()};box.append(image);}
   else noQR();
   qr.prepend(box);
-  const appLinks=document.createElement('details');appLinks.className='qpayAppLinks';const appSummary=document.createElement('summary');appSummary.textContent='Утаснаас банкны апп нээх';appLinks.append(appSummary);
-  const apps=document.createElement('div');for(const u of j.urls||[]){if(!u||typeof u.link!=='string'||!/^[a-z][a-z0-9+-]{1,25}:[/][/]/i.test(u.link)||/^(javascript|data|file|blob|chrome|intent|ftp):/i.test(u.link))continue;const a=document.createElement('a');a.className='btn';a.href=u.link;a.textContent=u.name;a.rel='noreferrer';apps.append(a);}if(apps.childElementCount){appLinks.append(apps);qr.append(appLinks);}
+  const onPhone=window.matchMedia('(max-width: 720px), (hover: none) and (pointer: coarse)').matches;
+  const appLinks=document.createElement(onPhone?'section':'details');appLinks.className='qpayAppLinks';
+  const appSummary=document.createElement(onPhone?'h3':'summary');
+  appSummary.textContent=onPhone?'Банкны апп-аар төлөх':'Утаснаас банкны апп нээх';appLinks.append(appSummary);
+  const apps=document.createElement('div');for(const u of j.urls||[]){if(!u||typeof u.link!=='string'||!/^[a-z][a-z0-9+-]{1,25}:[/][/]/i.test(u.link)||/^(javascript|data|file|blob|chrome|intent|ftp):/i.test(u.link))continue;const a=document.createElement('a');a.className='btn';a.href=u.link;a.textContent=u.name;a.rel='noreferrer';apps.append(a);}
+  if(apps.childElementCount){
+   appLinks.append(apps);
+   if(onPhone){
+    const tip=document.createElement('p');tip.textContent='Банкаа сонгоод апп дотроо төлбөрөө баталгаажуулна уу.';appLinks.append(tip);
+    qr.prepend(appLinks);if(box.querySelector('img'))heading.textContent='Өөр төхөөрөмжөөс QR уншуулах';
+   }else qr.append(appLinks);
+  }
 
  }
  if(j.ready&&!j.giftExpired){
