@@ -10,9 +10,9 @@ function rig() {
  const db=new DatabaseSync(':memory:');db.exec(readFileSync(new URL('./qpay-preview.sql',import.meta.url),'utf8'));
  const d1={prepare(sql){const stmt=db.prepare(sql);return {bind(...a){return {async first(){return stmt.get(...a)||null},async run(){return {meta:stmt.run(...a)}},async all(){return {results:stmt.all(...a)}}}}}}};
  let now=then,paid=false,amount=79900,telegrams=0,creates=0,failNotice=false,failUpload=false,failDelete=false;
- const r2=new Map(), env={QPAY_PREVIEW:'enabled',QPAY_CAPACITY_BYTES:'48000000',QPAY_ORIGIN:origin,GARDEN_DB:d1,QPAY_GIFTS:{async put(k,v){if(failUpload){failUpload=false;throw Error('storage transient')}r2.set(k,v);},async get(k){return r2.has(k)?{body:r2.get(k)}:null},async delete(k){if(failDelete)throw Error('delete pending');r2.delete(k);}}};
+ const r2=new Map(), env={QPAY_PREVIEW:'enabled',QPAY_CAPACITY_BYTES:'96000000',QPAY_ORIGIN:origin,GARDEN_DB:d1,QPAY_GIFTS:{async put(k,v){if(failUpload){failUpload=false;throw Error('storage transient')}r2.set(k,v);},async get(k){return r2.has(k)?{body:r2.get(k)}:null},async delete(k){if(failDelete)throw Error('delete pending');r2.delete(k);}}};
  const provider={create(){creates++;return {invoiceId:'invoice-test-01',amount,expiresAt:new Date(then+86400000).toISOString(),qrImage:'A'.repeat(64)}},check(){return {invoiceId:'invoice-test-01',amount,status:paid?'PAID':now>=then+86400000?'EXPIRED':'OPEN',paidAt:paid?new Date(now).toISOString():null}}};
- const worker=qpayPreview({now:()=>now,getProvider:()=>provider,telegram:async()=>{telegrams++;if(failNotice)throw Error('not sent')}});
+ const worker=qpayPreview({now:()=>now,admit:async()=>true,getProvider:()=>provider,telegram:async()=>{telegrams++;if(failNotice)throw Error('not sent')}});
  const post=async(route,data,o=origin)=>await worker.fetch(new Request(origin+'/garden/qpay/'+route,{method:'POST',headers:{Origin:o,'Content-Type':'application/json'},body:JSON.stringify(data)}),env);
  return {post,env,worker,db,r2,counts:()=>[creates,telegrams],change:newState=>{({now=now,paid=paid,amount=amount,failNotice=failNotice,failUpload=failUpload,failDelete=failDelete}=newState)}};
 }
@@ -85,7 +85,7 @@ test('first invoice fails closed with missing, malformed, or undersized capacity
  assert.equal(t.db.prepare('SELECT COUNT(*) AS n FROM qpay_orders').get().n,0);
 });
 test('the last reservation is atomic and is not released by apparent expiry',async()=>{
- const t=rig();t.env.QPAY_CAPACITY_BYTES='4800000';
+ const t=rig();t.env.QPAY_CAPACITY_BYTES='9600000';
  const other={...begin,token:'c'.repeat(64),share:'d'.repeat(64)};
  const both=await Promise.all([t.post('begin',begin),t.post('begin',other)]);
  assert.deepEqual(both.map(r=>r.status).sort(),[200,503]);
@@ -169,10 +169,10 @@ test('existing old premium links and other tiers do not receive a new expiry',as
  const another=rig();await another.post('begin',begin);another.change({paid:true});await another.post('status',{token});await another.post('upload',{token,share,cipher});another.change({now:then+1000*day});
  assert.equal((await another.post('gift',{share})).status,200);
 });
-test('lifetime requires double reservation and only the authenticated owner can atomically replace',async()=>{
- const t=rig();t.env.QPAY_CAPACITY_BYTES='4800000';t.change({amount:174900});
+test('lifetime reserves initial/recovery/replacement slots and only the owner can atomically replace',async()=>{
+ const t=rig();t.env.QPAY_CAPACITY_BYTES='9600000';t.change({amount:174900});
  assert.equal((await t.post('begin',premium('lifetime'))).status,503);
- t.env.QPAY_CAPACITY_BYTES='9600000';assert.equal((await t.post('begin',premium('lifetime'))).status,200);
+ t.env.QPAY_CAPACITY_BYTES='14400000';assert.equal((await t.post('begin',premium('lifetime'))).status,200);
  assert.equal((await t.post('begin',{...begin,token:'c'.repeat(64),share:'d'.repeat(64)})).status,503);
  const original={...sample,tier:2}, first=await encrypt(original);
  const changed={...original,memories:[{imageUrl:'data:image/jpeg;base64,AQ==',title:'Шинэ зураг'}]};
@@ -197,4 +197,20 @@ test('lifetime requires double reservation and only the authenticated owner can 
  assert.equal((await t.post('replace',{...swap,cipher:first.cipher})).status,409);
  assert.deepEqual(await unseal(await (await t.post('gift',{share})).arrayBuffer(),first.r.code),changed);
  assert.deepEqual(t.counts(),[1,1]);
+});
+test('paid first upload accepts at most two unique candidate objects under racing requests',async()=>{
+ const t=rig();await t.post('begin',begin);t.change({paid:true});await t.post('status',{token});
+ const drafts=await Promise.all(Array.from({length:12},(_,i)=>encrypt({...sample,letter:'candidate '+i})));
+ const written=new Set();const release=[];const store=t.env.QPAY_GIFTS,put=store.put.bind(store);
+ let first=true;store.put=async(k,b)=>{written.add(k);if(first){first=false;await new Promise(r=>release.push(r));}await put(k,b);};
+ const uploads=drafts.map(x=>t.post('upload',{token,share,cipher:x.cipher}));
+ // Wait for a second contender or a concurrently finished response, then let
+ // the intentionally stalled first storage write finish.
+ await Promise.race([Promise.any(uploads),new Promise(r=>setTimeout(r,100))]);
+ release.splice(0).forEach(fn=>fn());
+ const results=await Promise.all(uploads);
+ assert.ok(results.some(r=>r.ok));assert.ok(written.size<=2);
+ const r=t.db.prepare('SELECT initial_first_hash,initial_alt_hash,payload_hash FROM qpay_orders').get();
+ assert.ok(r.payload_hash===r.initial_first_hash||r.payload_hash===r.initial_alt_hash);
+ assert.deepEqual(t.counts(),[1,1]);assert.equal((await t.post('gift',{share})).status,200);
 });

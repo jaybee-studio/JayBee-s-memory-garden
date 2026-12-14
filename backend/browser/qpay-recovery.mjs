@@ -12,7 +12,7 @@ db.exec(readFileSync('./backend/qpay-preview.sql','utf8'));
 const d1={prepare(sql){const stmt=db.prepare(sql);return {bind(...a){return {async first(){return stmt.get(...a)||null},async run(){return {meta:stmt.run(...a)}},async all(){return {results:stmt.all(...a)}}}}}}};
 const objects=new Map(), invoices=new Map();let begins=0,tg=0,failNext=false,attempts=0,clock=Date.now;
 const simulate={create(code,amount){begins++;const invoiceId='localmock-'+begins,record={invoiceId,amount,status:'OPEN',expiresAt:new Date(Date.now()+86400000).toISOString(),urls:[{name:'Mock bank',link:'bankmock://invoice/'+invoiceId}]};invoices.set(invoiceId,record);return record;},check:id=>invoices.get(id)};
-const worker=qpayPreview({now:()=>clock(),getProvider:()=>simulate,telegram:async()=>{tg++}});
+const worker=qpayPreview({now:()=>clock(),admit:async()=>true,getProvider:()=>simulate,telegram:async()=>{tg++}});
 // Host only this isolated local fixture. All non-local browser requests are blocked below.
 const srv=createServer(async(req,res)=>{try{
  const u=new URL(req.url,origin);
@@ -28,7 +28,7 @@ const srv=createServer(async(req,res)=>{try{
 }catch{res.writeHead(500).end()}});
 await new Promise(r=>srv.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+srv.address().port;
-const env={QPAY_PREVIEW:'enabled',QPAY_CAPACITY_BYTES:'48000000',QPAY_ORIGIN:origin,GARDEN_DB:d1,QPAY_GIFTS:{async put(k,v){attempts++;if(failNext){failNext=false;throw Error('mock transient error')};objects.set(k,v);},async get(k){return objects.has(k)?{body:objects.get(k)}:null},async delete(k){objects.delete(k);}}};
+const env={QPAY_PREVIEW:'enabled',QPAY_CAPACITY_BYTES:'96000000',QPAY_ORIGIN:origin,GARDEN_DB:d1,QPAY_GIFTS:{async put(k,v){attempts++;if(failNext){failNext=false;throw Error('mock transient error')};objects.set(k,v);},async get(k){return objects.has(k)?{body:objects.get(k)}:null},async delete(k){objects.delete(k);}}};
 let browser;try{
  browser=await chromium.launch({...(process.env.CHROMIUM_EXECUTABLE&&{executablePath:process.env.CHROMIUM_EXECUTABLE}),args:['--no-sandbox']});
  async function context(mobile){

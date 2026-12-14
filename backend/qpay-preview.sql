@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS qpay_orders (
  consent_version TEXT,
  gift_plan TEXT,
  ready_at INTEGER,
+ initial_first_hash TEXT,
+ initial_alt_hash TEXT,
  asset_revision INTEGER NOT NULL DEFAULT 0,
  staged_hash TEXT,
  retired_hash TEXT,

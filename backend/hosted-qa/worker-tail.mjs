@@ -20,7 +20,7 @@ function qaEnv(e,lane){
  const primary=e.GARDEN_DB||e.PILOT_DB;
  // Fixed audited identifier; no request data is interpolated except an allowlisted lane.
  const root='qa_qpay_'+QA_RUN+'_'+lane;
- const tab=root+'_orders', ledger=root+'_objects', guard=root+'_guard';
+ const tab=root+'_orders', ledger=root+'_objects', guard=root+'_guard', report=root+'_result';
  const keyPrefix='__qa_qpay_'+QA_RUN+'/'+lane+'/';
  const qs=(sql,...p)=>qaBind(primary,sql,...p);
  const isolatedDb={prepare(sql){return primary.prepare(sql.replace(/\bqpay_orders\b/g,tab));}};
@@ -81,7 +81,22 @@ function qaEnv(e,lane){
   qaExpect(left?.count===0,'cleanup_tables_still_present');
   return keys.length;
  }
- return {init,create,drop,store,isolatedDb,stats:()=>({writes,deletions})};
+ async function claimRun(){
+  await qs('CREATE TABLE IF NOT EXISTS '+report+' (slot INTEGER PRIMARY KEY CHECK(slot=1), started_at INTEGER NOT NULL, result_json TEXT)').run();
+  return (await qs('INSERT OR IGNORE INTO '+report+'(slot,started_at) VALUES (1,?)',Date.now()).run()).meta.changes===1;
+ }
+ async function result(){
+  try{return await qs('SELECT started_at,result_json FROM '+report+' WHERE slot=1').first();}
+  catch(err){if(String(err).includes('no such table'))return null;throw err}
+ }
+ async function saveResult(body){
+  await qs('UPDATE '+report+' SET result_json=? WHERE slot=1',JSON.stringify(body)).run();
+ }
+ async function purgeResult(){
+  await qs('DROP TABLE IF EXISTS '+report).run();
+  return !(await qs('SELECT 1 AS found FROM sqlite_master WHERE type=\'table\' AND name=?',report).first());
+ }
+ return {init,create,drop,claimRun,result,saveResult,purgeResult,store,isolatedDb,stats:()=>({writes,deletions})};
 }
 async function qaRun(iso,lane){
  let ts=Date.now(),pays=0;const invoices=new Map(), notices=new Map();
@@ -92,7 +107,7 @@ async function qaRun(iso,lane){
  },check(id){const a=[...invoices.values()].find(x=>x.id===id);qaExpect(a,'mock_no_invoice');
   return {invoiceId:id,amount:a.amount,status:a.paid?'PAID':ts>=a.time+qaDay?'EXPIRED':'OPEN',paidAt:a.paid?new Date(a.paid).toISOString():null};}};
  const engine=qpayPreview({now:()=>ts,getProvider:()=>mock,telegram:async(_,r)=>{notices.set(r.code,1+(notices.get(r.code)||0));},admit:async()=>true});
- const cfg={QPAY_ORIGIN:QA_ORIGIN,QPAY_PREVIEW:'enabled',QPAY_CAPACITY_BYTES:'9600000',GARDEN_DB:iso.isolatedDb,QPAY_GIFTS:iso.store};
+ const cfg={QPAY_ORIGIN:QA_ORIGIN,QPAY_PREVIEW:'enabled',QPAY_CAPACITY_BYTES:'14400000',GARDEN_DB:iso.isolatedDb,QPAY_GIFTS:iso.store};
  const post=(route,p)=>engine.fetch(new Request(QA_ORIGIN+'/garden/qpay/'+route,{method:'POST',headers:{Origin:QA_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify(p)}),cfg);
  const token=qaHex(32), share=qaHex(32), role={token,share};
  const plan=lane==='run7'?'days7':lane==='run30'?'days30':'lifetime';
@@ -138,18 +153,49 @@ async function qaRun(iso,lane){
  qaExpect(notices.get(created.code)===1&&invoices.size===1&&pays===1,'duplicate_paid_side_effect');
  return {plan,amount:created.amount,mockInvoices:invoices.size,mockPaid:pays,mockNotices:notices.size,expiryFromReady:plan!=='lifetime',ownerReplacement:plan==='lifetime',privateStorageRoundtrip:true,...iso.stats()};
 }
-export default {async fetch(req,e){
+export default {async fetch(req,e,ctx){
  if(!/^[a-f0-9]{16}$/.test(QA_RUN)||! /^[a-f0-9]{64}$/.test(QA_AUTH_SHA256))return qaJson({ok:false},404);
  const path=new URL(req.url).pathname.split('/');
- if(req.method!=='GET'||path.length!==5||path[1]!=='__qpay_qa_'+QA_RUN||!['run7','run30','runlife'].includes(path[2])||! /^[a-f0-9]{64}$/.test(path[3])||!['run','cleanup'].includes(path[4])||!qaEqual(await qaHash(path[3]),QA_AUTH_SHA256))return qaJson({ok:false},404);
- let iso,result,error,cleanup;const lane=path[2];
+ if(req.method!=='GET'||path.length!==5||path[1]!=='__qpay_qa_'+QA_RUN||!['run7','run30','runlife'].includes(path[2])||! /^[a-f0-9]{64}$/.test(path[3])||!['run','result','cleanup'].includes(path[4])||!qaEqual(await qaHash(path[3]),QA_AUTH_SHA256))return qaJson({ok:false},404);
+ const lane=path[2],action=path[4];
  try{
-  iso=qaEnv(e,lane);if(!iso)return qaJson({ok:false,error:'staging_bindings_missing'},503);
-  const owns=await iso.init(path[4]==='cleanup');
-  if(!owns)return qaJson({ok:false,error:'run_busy_or_previous_failed'},409);
-  if(path[4]==='cleanup')return qaJson({ok:true,orphanKeysProcessed:await iso.drop(),cleanupVerified:true});
-  try{await iso.create();result=await qaRun(iso,lane);}catch(err){const message=String(err?.message);error=/^[a-z_]{3,60}$/.test(message)?message:'hosted_check_failed';}
-  try{cleanup={ok:true,orphanKeysProcessed:await iso.drop()};}catch{cleanup={ok:false,useCleanupRoute:true};}
+  const iso=qaEnv(e,lane);if(!iso)return qaJson({ok:false,error:'staging_bindings_missing'},503);
+  const outcome=async()=>{
+   const row=await iso.result();
+   if(!row)return qaJson({ok:false,error:'not_started'},404);
+   if(!row.result_json)return qaJson({ok:false,state:'running',read:'result'},202);
+   const body=JSON.parse(row.result_json);
+   return qaJson(body,body.ok?200:502);
+  };
+  if(action==='result')return outcome();
+  if(action==='cleanup'){
+   const row=await iso.result();
+   if(row&&!row.result_json&&row.started_at>Date.now()-300000)return qaJson({ok:false,error:'still_running'},409);
+   if(row?.result_json){
+    const body=JSON.parse(row.result_json);
+    if(body.cleanup?.ok===true){
+     const cleared=await iso.purgeResult();
+     return qaJson({ok:cleared,cleanupVerified:cleared,resultPurged:cleared},cleared?200:502);
+    }
+   }
+   if(!await iso.init(true))return qaJson({ok:false,error:'run_busy_or_previous_failed'},409);
+   const orphanKeysProcessed=await iso.drop();
+   const cleared=await iso.purgeResult();
+   return qaJson({ok:cleared,orphanKeysProcessed,cleanupVerified:cleared,resultPurged:cleared},cleared?200:502);
+  }
+  if(!await iso.claimRun())return outcome();
+  const work=async()=>{
+   let result,error,cleanup;let own=false;
+   try{
+    own=await iso.init(false);
+    if(!own)throw Error('scope_already_used');
+    await iso.create();result=await qaRun(iso,lane);
+   }catch(err){const m=String(err?.message);error=/^[a-z_]{3,60}$/.test(m)?m:'hosted_check_failed';}
+   try{cleanup=own?{ok:true,orphanKeysProcessed:await iso.drop()}:{ok:false,useCleanupRoute:true};}
+   catch{cleanup={ok:false,useCleanupRoute:true};}
+   await iso.saveResult({ok:!error&&cleanup?.ok===true,result,error,cleanup,state:'complete'});
+  };
+  if(ctx?.waitUntil){ctx.waitUntil(work());return qaJson({ok:false,state:'running',read:'result'},202);}
+  await work();return outcome();
  }catch{return qaJson({ok:false,error:'hosted_staging_error'},502);}
- return qaJson({ok:!error&&cleanup?.ok===true,result,error,cleanup},!error&&cleanup?.ok?200:502);
 }};

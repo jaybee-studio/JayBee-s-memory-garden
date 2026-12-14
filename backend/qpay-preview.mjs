@@ -1,7 +1,8 @@
+import {qpayAdmission} from './qpay-admission.mjs';
 import {qpaySupabaseStore} from './qpay-supabase-store.mjs';
 import {QPAY_CONSENT_VERSION,QPAY_PREMIUM_PLANS} from '../qpay-terms.mjs';
 const prices=[39900,79900,149900], max=4800000,recoveryLimit=120000;
-const capacityBytes=e=>{const v=String(e.QPAY_CAPACITY_BYTES??'');if(!/^[1-9]\d{0,9}$/.test(v))return null;const n=Number(v);return n>=max&&n<=1000000000?n:null;};
+const capacityBytes=e=>{const v=String(e.QPAY_CAPACITY_BYTES??'');if(!/^[1-9]\d{0,9}$/.test(v))return null;const n=Number(v);return n>=max*2&&n<=1000000000?n:null;};
 const HEX=/^[a-f0-9]{64}$/;
 const magic=new TextEncoder().encode('MGGIFT01');
 const digest=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',typeof v==='string'?new TextEncoder().encode(v):v)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -9,7 +10,7 @@ const match=x=>typeof x==='string'&&HEX.test(x);
 const objectKey=r=>'qpay/'+r.code+'/'+(r.asset_revision?'v'+r.asset_revision+'/':'')+r.payload_hash;
 const planKey=b=>b.tier===2?(b.plan===undefined?'days30':typeof b.plan==='string'&&Object.hasOwn(QPAY_PREMIUM_PLANS,b.plan)?b.plan:false):b.plan===undefined?null:false;
 const giftUntil=r=>r.ready_at&&r.gift_plan&&QPAY_PREMIUM_PLANS[r.gift_plan]?.days?r.ready_at+QPAY_PREMIUM_PLANS[r.gift_plan].days*86400000:null;
-const reservedSlots="COALESCE(SUM(CASE WHEN gift_plan='lifetime' THEN 2 ELSE 1 END),0)";
+const reservedSlots="COALESCE(SUM(CASE WHEN gift_plan='lifetime' THEN 3 ELSE 2 END),0)";
 
 const envelope=(s,limit)=>{
  if(typeof s!=='string'||s.length<48||s.length>limit||! /^(?:[A-Za-z0-9+/]+={0,2})$/.test(s))return null;
@@ -27,7 +28,7 @@ export function provider(key,request=fetch){
  };
  return {create:(code,amount)=>call('',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':code},body:JSON.stringify({amount,description:'JayBee Studio · '+code})}),check:id=>call('/'+encodeURIComponent(id))};
 }
-export function qpayPreview({now=Date.now,getProvider=e=>provider(e.VERIFY_API_KEY),telegram=async(e,r)=>{
+export function qpayPreview({now=Date.now,admit=qpayAdmission,getProvider=e=>provider(e.VERIFY_API_KEY),telegram=async(e,r)=>{
  if(!e.BOT_TOKEN||!e.CHAT_ID)throw Error('missing Telegram configuration');
  const response=await fetch('https://api.telegram.org/bot'+e.BOT_TOKEN+'/sendMessage',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:e.CHAT_ID,text:'Дурсамжийн цэцэрлэг · QPay төлөгдсөн ✅\nЗахиалга: '+r.code+'\nДүн: '+r.amount+'₮'})});
  const j=await response.json();if(!response.ok||j.ok!==true||String(j.result?.chat?.id)!==String(e.CHAT_ID))throw Error('Telegram rejected');
@@ -110,6 +111,11 @@ export function qpayPreview({now=Date.now,getProvider=e=>provider(e.VERIFY_API_K
     const sh=await digest(b.share);
     if(row?.storage_released_at!=null)return reply({ok:false,reason:'order_reconciled'},409);
     if(!row?.invoice&&(b.consent!==true||b.consentVersion!==QPAY_CONSENT_VERSION))return reply({ok:false,reason:'consent_required'},400);
+    if(!row?.invoice){
+     const capacity=capacityBytes(e);
+     if(capacity==null||capacity<max*(plan==='lifetime'?3:2))return reply({ok:false,reason:row?'capacity_reserved':'capacity_unreserved'},503);
+     if(!await admit(e,req,b,th,now()))return reply({ok:false,reason:'admission_required'},429);
+    }
     if(!row){
      const budget=capacityBytes(e);
      if(budget==null)return reply({ok:false,reason:'capacity_unreserved'},503);
@@ -117,7 +123,7 @@ export function qpayPreview({now=Date.now,getProvider=e=>provider(e.VERIFY_API_K
      // could allow two buyers to take the same final reservation.
      await call(e,`INSERT INTO qpay_orders(token_hash,code,share_hash,amount,tier,created,recovery_cipher,consent_version,gift_plan)
        SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT ${reservedSlots} FROM qpay_orders WHERE storage_released_at IS NULL) + ? <= ?
-       ON CONFLICT(token_hash) DO NOTHING`,th,'QMG-'+crypto.randomUUID().replaceAll('-',''),sh,amount,b.tier,now(),b.recovery??null,QPAY_CONSENT_VERSION,plan,plan==='lifetime'?2:1,Math.floor(budget/max)).run();
+       ON CONFLICT(token_hash) DO NOTHING`,th,'QMG-'+crypto.randomUUID().replaceAll('-',''),sh,amount,b.tier,now(),b.recovery??null,QPAY_CONSENT_VERSION,plan,plan==='lifetime'?3:2,Math.floor(budget/max)).run();
      row=await find(e,th);
      if(!row)return reply({ok:false,reason:'capacity_unreserved'},503);
     }
@@ -171,11 +177,30 @@ export function qpayPreview({now=Date.now,getProvider=e=>provider(e.VERIFY_API_K
    if(!data||data.length>max)return reply({ok:false},400);
    const sha=await digest(data);
    if(row.ready)return row.payload_hash===sha?reply(show(row)):reply({ok:false},409);
-   // Put first. A failed or interrupted upload must not lock the customer to a lost draft.
+   // At most two immutable candidates (original and one recovery). We
+   // reserve both up front, including storage whose write ACK was lost.
+   await call(e,'UPDATE qpay_orders SET initial_first_hash=? WHERE token_hash=? AND paid IS NOT NULL AND ready=0 AND initial_first_hash IS NULL',sha,th).run();
+   row=await find(e,th);
+   if(row.ready)return row.payload_hash===sha?reply(show(row)):reply({ok:false},409);
+   async function publish(candidate){
+    await call(e,'UPDATE qpay_orders SET ready=1,payload_hash=?,recovery_cipher=NULL,ready_at=? WHERE token_hash=? AND paid IS NOT NULL AND ready=0 AND (initial_first_hash=? OR initial_alt_hash=?)',candidate,now(),th,candidate,candidate).run();
+    return await find(e,th);
+   }
+   if(row.initial_first_hash!==sha){
+    const original=await store.get(objectKey({...row,payload_hash:row.initial_first_hash}));
+    if(original){row=await publish(row.initial_first_hash);return reply(show(row));}
+    await call(e,'UPDATE qpay_orders SET initial_alt_hash=? WHERE token_hash=? AND paid IS NOT NULL AND ready=0 AND initial_alt_hash IS NULL',sha,th).run();
+    row=await find(e,th);
+    if(row.ready)return row.payload_hash===sha?reply(show(row)):reply({ok:false},409);
+    if(row.initial_alt_hash!==sha){
+     const alternate=await store.get(objectKey({...row,payload_hash:row.initial_alt_hash}));
+     if(alternate){row=await publish(row.initial_alt_hash);return reply(show(row));}
+     return reply({ok:false,reason:'initial_recovery_pending'},409);
+    }
+   }
    const key=objectKey({...row,payload_hash:sha});
    await store.put(key,data,{httpMetadata:{contentType:'application/octet-stream'}});
-   await call(e,'UPDATE qpay_orders SET ready=1,payload_hash=?,recovery_cipher=NULL,ready_at=? WHERE token_hash=? AND paid IS NOT NULL AND ready=0',sha,now(),th).run();
-   row=await find(e,th);
+   row=await publish(sha);
    if(row.payload_hash!==sha){
     if(store.delete)await store.delete(key).catch(()=>{});
     return reply({ok:false},409);
