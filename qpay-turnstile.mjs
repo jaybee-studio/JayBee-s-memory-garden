@@ -28,14 +28,14 @@ export function createQpayChallenge(siteKey,api,dom=document,world=window){
  function hide(){remove();box.hidden=true;callback=null;}
  async function start(){
   remove();const stamp=version;box.hidden=false;retry.hidden=true;hint.textContent='Төлбөр үүсгэх аюулгүй байдлын шалгалт…';
-  const fail=()=>{if(stamp!==version)return;hint.textContent='Шалгалт дуусаагүй байна. Дахин нээж оролдоно уу. Төлбөр үүсээгүй.';retry.hidden=false;};
+  const fail=()=>{if(stamp!==version)return;hint.textContent='Аюулгүй байдлын шалгалт дуусаагүй. Дахин нээж оролдоно уу. Шинэ нэхэмжлэх үүсгээгүй.';retry.hidden=false;};
   try{
    const engine=await load();if(stamp!==version)return;
-   widget=engine.render(holder,{sitekey:siteKey,action:'qpay_begin',theme:'auto',size:'flexible',retry:'never',
+   widget=engine.render(holder,{sitekey:siteKey,action:'qpay_begin',theme:'auto',size:(holder.clientWidth>0&&holder.clientWidth<300?'compact':'flexible'),retry:'never',
     callback:token=>{
      if(stamp!==version||typeof token!=='string'||!token||token.length>2048||!callback)return;
      const next=callback;callback=null;hide();next(token);
-    },'expired-callback':fail,'timeout-callback':fail,'error-callback':fail,
+    },'expired-callback':()=>{fail();if(stamp===version)hint.textContent='Шалгалтын хугацаа дууслаа. Дахин нээнэ үү.';},'timeout-callback':fail,'error-callback':code=>{fail();if(stamp===version&&/^\d{5,8}$/.test(String(code)))hint.textContent+=' (Шалгалтын код: '+code+')';},
    });
   }catch{fail();}
  }
