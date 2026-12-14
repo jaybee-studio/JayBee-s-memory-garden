@@ -224,7 +224,7 @@ function renderQ(j){
   tip.textContent='Энэ утсаараа төлөх бол доороос апп-аа сонгоно уу.';appLinks.append(tip);
   const apps=document.createElement('div');apps.className='qpayBankGrid';
   // Official icons from https://qpay.mn/q, matched to names on existing invoices.
-  const appBrands={"khanbank":["khanbank.webp","ХААН Банк"],"tdb":["tdbv2.webp","Худалдаа хөгжлийн банк"],"tradeanddevelopmentbank":["tdbv2.webp","Худалдаа хөгжлийн банк"],"socialpay":["socialpay.webp","SocialPay"],"statebank30":["statebank.webp","Төрийн банк 3.0"],"xacbank":["xacbank.webp","ХасБанк"],"capitronbank":["capitron-bank.webp","Капитрон банк"],"bogdbank":["bogd-bank.webp","Богд банк"],"nibank":["nibank.webp","Үндэсний хөрөнгө оруулалтын банк"],"nationalinvestmentbank":["nibank.webp","Үндэсний хөрөнгө оруулалтын банк"],"mostmoney":["most-money.webp","Most Money"],"transbank":["transbank.webp","ТрансБанк"],"mbank":["mbank.webp","М банк"],"arigbank":["arig-bank.webp","Ариг банк"],"chinggiskhaan":["ckbank.webp","Чингис Хаан Банк"],"chinggiskhaanbank":["ckbank.webp","Чингис Хаан Банк"],"monpay":["monpay.webp","Monpay"],"toki":["tokipay.webp","Toki"],"tokiapp":["tokipay.webp","Toki"],"ardapp":["ard.webp?v=2","Ард Апп"],"hipay":["hipay.webp","Hipay"],"happypay":["tdbwallet.webp","Happy Pay"],"sono":["sono.webp","Sono"],"payon":["payon.webp","PayOn"],"tino":["tino.webp","Tino"],"netpay":["netpay.webp","NetPay"],"passmn":["pass.webp","Pass.mn"],"qpaywallet":["qpay-wallet.webp","QPay Wallet"]};
+  const appBrands={"khanbank":["khanbank.webp","ХААН Банк","ХААН"],"tdb":["tdbv2.webp","Худалдаа хөгжлийн банк","TDB"],"tradeanddevelopmentbank":["tdbv2.webp","Худалдаа хөгжлийн банк","TDB"],"socialpay":["socialpay.webp","SocialPay","SocialPay"],"statebank30":["statebank.webp","Төрийн банк 3.0","Төрийн банк"],"xacbank":["xacbank.webp","ХасБанк","ХасБанк"],"capitronbank":["capitron-bank.webp","Капитрон банк","Капитрон"],"bogdbank":["bogd-bank.webp","Богд банк","Богд"],"nibank":["nibank.webp","Үндэсний хөрөнгө оруулалтын банк","NIBank"],"nationalinvestmentbank":["nibank.webp","Үндэсний хөрөнгө оруулалтын банк","NIBank"],"mostmoney":["most-money.webp","Most Money","Most Money"],"transbank":["transbank.webp","ТрансБанк","ТрансБанк"],"mbank":["mbank.webp","М банк","М банк"],"arigbank":["arig-bank.webp","Ариг банк","Ариг"],"chinggiskhaan":["ckbank.webp","Чингис Хаан Банк","Чингис Хаан"],"chinggiskhaanbank":["ckbank.webp","Чингис Хаан Банк","Чингис Хаан"],"monpay":["monpay.webp","Monpay","Monpay"],"toki":["tokipay.webp","Toki","Toki"],"tokiapp":["tokipay.webp","Toki","Toki"],"ardapp":["ard.webp?v=2","Ард Апп","Ард"],"hipay":["hipay.webp","Hipay","Hipay"],"happypay":["tdbwallet.webp","Happy Pay","Happy Pay"],"sono":["sono.webp","Sono","Sono"],"payon":["payon.webp","PayOn","PayOn"],"tino":["tino.webp","Tino","Tino"],"netpay":["netpay.webp","NetPay","NetPay"],"passmn":["pass.webp","Pass.mn","Pass.mn"],"qpaywallet":["qpay-wallet.webp","QPay Wallet","QPay"]};
   for(const u of Array.isArray(j.urls)?j.urls:[]){
    if(!u||typeof u.link!=='string'||!/^[a-z][a-z0-9+-]{1,25}:[/][/]/i.test(u.link)||/^(javascript|data|file|blob|chrome|intent|ftp):/i.test(u.link))continue;
    const name=typeof u.name==='string'?u.name.trim():'';
@@ -234,11 +234,12 @@ function renderQ(j){
    const brand=Object.hasOwn(appBrands,brandKey)?appBrands[brandKey]:null;
    const providerLogo=typeof u.logo==='string'&&/^https:\/\/qpay\.mn\/q\/(?:logo|img)\/[a-z0-9_-]+\.(?:png|webp|jpe?g)(?:\?v=\d+)?$/i.test(u.logo)?u.logo:'';
    const logo=brand?'https://qpay.mn/q/img/'+brand[0]:providerLogo;
+   if(brand){a.setAttribute('aria-label',brand[1]);a.title=brand[1];}
    if(logo){
     const img=document.createElement('img');img.width=30;img.height=30;img.alt='';img.referrerPolicy='no-referrer';img.decoding='async';img.loading='lazy';
     img.onerror=()=>img.remove();img.src=logo;a.append(img);
    }
-   const label=document.createElement('span');label.textContent=brand?.[1]||name;a.append(label);apps.append(a);
+   const label=document.createElement('span');label.textContent=brand?.[2]||name;a.append(label);apps.append(a);
   }
   if(apps.childElementCount){appLinks.append(apps);qr.prepend(box,appLinks);}
   else qr.prepend(box);
