@@ -28,7 +28,7 @@ const srv=createServer(async(req,res)=>{try{
 }catch{res.writeHead(500).end()}});
 await new Promise(r=>srv.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+srv.address().port;
-const env={QPAY_PREVIEW:'enabled',QPAY_ORIGIN:origin,GARDEN_DB:d1,QPAY_GIFTS:{async put(k,v){attempts++;if(failNext){failNext=false;throw Error('mock transient error')};objects.set(k,v);},async get(k){return objects.has(k)?{body:objects.get(k)}:null}}};
+const env={QPAY_PREVIEW:'enabled',QPAY_CAPACITY_BYTES:'48000000',QPAY_ORIGIN:origin,GARDEN_DB:d1,QPAY_GIFTS:{async put(k,v){attempts++;if(failNext){failNext=false;throw Error('mock transient error')};objects.set(k,v);},async get(k){return objects.has(k)?{body:objects.get(k)}:null}}};
 let browser;try{
  browser=await chromium.launch({...(process.env.CHROMIUM_EXECUTABLE&&{executablePath:process.env.CHROMIUM_EXECUTABLE}),args:['--no-sandbox']});
  async function context(mobile){
