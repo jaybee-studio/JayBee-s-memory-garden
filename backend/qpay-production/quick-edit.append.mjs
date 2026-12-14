@@ -100,6 +100,62 @@ async function qpayAdmission(e,req,input,orderHash,now=Date.now(),transport=fetc
  return !!await atom(db,'SELECT 1 AS ok FROM qpay_invoice_admission WHERE order_hash=?',orderHash).first();
 }
 
+// This integration intentionally never voids or retries an uncertain receipt.
+const ebarimtDtd=/^[0-9]{33}$/;
+const ebarimtNames=Object.freeze(['Нандин дурсамж','Хайрын музей','Мөнхийн цэцэрлэг']);
+function qpayReceiptEnabled(env){
+ return env.QPAY_EBARIMT_ENABLED==='enabled' && typeof (env.QPAY_EBARIMT_API_KEY||env.VERIFY_API_KEY)==='string' && (env.QPAY_EBARIMT_API_KEY||env.VERIFY_API_KEY).length>0;
+}
+async function qpayReceiptTransport(env,key,payload,request=fetch){
+ const response=await request('https://api.verify.mn/ebarimt/receipts',{
+  method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000),
+  headers:{Authorization:'Bearer '+(env.QPAY_EBARIMT_API_KEY||env.VERIFY_API_KEY),'Idempotency-Key':key,'Content-Type':'application/json'},
+  body:JSON.stringify(payload)
+ });
+ return {http:response.status,body:await response.json()};
+}
+async function issueQpayReceipt(env,row,reply,now,send=qpayReceiptTransport){
+ if(!qpayReceiptEnabled(env))return reply({ok:false,reason:'receipt_disabled'},503);
+ if(!row?.invoice||!row.paid||row.storage_released_at!=null)return reply({ok:false,reason:'receipt_not_paid'},403);
+ if(!/^QMG-[a-f0-9]{32}$/.test(row.code)||!Number.isSafeInteger(row.amount)||row.amount<1||!ebarimtNames[row.tier])return reply({ok:false,reason:'receipt_unavailable'},503);
+ const st=(sql,...args)=>env.GARDEN_DB.prepare(sql).bind(...args), get=()=>st('SELECT state,ddtd,first_attempt_at,attempts,attempted_at FROM qpay_ebarimt_receipts WHERE order_code=?',row.code).first();
+ const started=await st("INSERT INTO qpay_ebarimt_receipts(order_code,first_attempt_at,attempted_at,state,attempts) VALUES(?,?,?,'claimed',1) ON CONFLICT(order_code) DO NOTHING",row.code,now,now).run();
+ if(started.meta.changes!==1){
+  const prev=await get();
+  if(prev?.state==='issued')return reply({ok:true,status:'issued',ddtd:prev.ddtd});
+  if(prev?.state!=='retryable')return reply({ok:false,reason:'receipt_pending'},409);
+  if(now-prev.first_attempt_at>=23*3600000||prev.attempts>=2)return reply({ok:false,reason:'receipt_pending'},409);
+  if(now-prev.attempted_at<30000)return reply({ok:false,reason:'receipt_retry'},503);
+  const retry=await st("UPDATE qpay_ebarimt_receipts SET state='claimed',attempts=attempts+1,attempted_at=? WHERE order_code=? AND state='retryable' AND attempts=1 AND attempted_at=?",now,row.code,prev.attempted_at).run();
+  if(retry.meta.changes!==1)return reply({ok:false,reason:'receipt_pending'},409);
+ }
+ // Exact same key AND serialized field order for the only allowed retry.
+ const key=row.code+'-EBARIMT-v1';
+ const payload={amount:row.amount,name:'Дурсамжийн цэцэрлэг · '+ebarimtNames[row.tier],paymentCode:'BANK_TRANSFER_QPAY'};
+ let result;
+ try{result=await send(env,key,payload);}catch{return reply({ok:false,reason:'receipt_pending'},409);}
+ const {http,body}=result||{};
+ if(http===424&&body?.code==='THIRD_PARTY'){
+  const next=await st("UPDATE qpay_ebarimt_receipts SET state=CASE WHEN attempts<2 THEN 'retryable' ELSE 'held' END WHERE order_code=? AND state='claimed'",row.code).run();
+  const prev=next.meta.changes?await get():null;
+  return reply({ok:false,reason:prev?.state==='retryable'?'receipt_retry':'receipt_pending'},503);
+ }
+ const ddtd=typeof body?.ddtd==='string'&&ebarimtDtd.test(body.ddtd)?body.ddtd:null;
+ if([200,201].includes(http)&&body?.status==='ISSUED'&&body?.amount===row.amount&&ddtd){
+  // The durable claim already prevents another issue even if this reference write fails.
+  await st("UPDATE qpay_ebarimt_receipts SET ddtd=?,state='issued' WHERE order_code=? AND state='claimed'",ddtd,row.code).run().catch(()=>{});
+  const lottery=typeof body.lottery==='string'&&/^[A-Z0-9 -]{5,32}$/.test(body.lottery)?body.lottery:null;
+  const qrData=typeof body.qrData==='string'&&/^[\x20-\x7e]{1,2400}$/.test(body.qrData)?body.qrData:null;
+  return reply({ok:true,status:'issued',ddtd,lottery,qrData});
+ }
+ // No new key, no void, no request replay after uncertain ACK / conflict.
+ if(http===422&&body?.code==='IDEMPOTENCY_CONFLICT'&&ddtd){
+  await st("UPDATE qpay_ebarimt_receipts SET ddtd=?,state='issued' WHERE order_code=? AND state='claimed'",ddtd,row.code).run().catch(()=>{});
+  return reply({ok:true,status:'issued',ddtd});
+ }
+ return reply({ok:false,reason:[401,402,403,409].includes(http)&&body?.code!=='IDEMPOTENCY_IN_PROGRESS'?'receipt_unavailable':'receipt_pending'},503);
+}
+
 const prices=[39900,79900,149900], max=4800000,recoveryLimit=120000;
 const capacityBytes=e=>{const v=String(e.QPAY_CAPACITY_BYTES??'');if(!/^[1-9]\d{0,9}$/.test(v))return null;const n=Number(v);return n>=max*2&&n<=1000000000?n:null;};
 const HEX=/^[a-f0-9]{64}$/;
@@ -127,7 +183,7 @@ function provider(key,request=fetch){
  };
  return {create:(code,amount)=>call('',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':code},body:JSON.stringify({amount,description:'JayBee Studio · '+code})}),check:id=>call('/'+encodeURIComponent(id))};
 }
-function qpayPreview({now=Date.now,admit=qpayAdmission,getProvider=e=>provider(e.VERIFY_API_KEY),telegram=async(e,r)=>{
+function qpayPreview({now=Date.now,receiptTransport=qpayReceiptTransport,admit=qpayAdmission,getProvider=e=>provider(e.VERIFY_API_KEY),telegram=async(e,r)=>{
  if(!e.BOT_TOKEN||!e.CHAT_ID)throw Error('missing Telegram configuration');
  const response=await fetch('https://api.telegram.org/bot'+e.BOT_TOKEN+'/sendMessage',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:e.CHAT_ID,text:'Дурсамжийн цэцэрлэг · QPay төлөгдсөн ✅\nЗахиалга: '+r.code+'\nДүн: '+r.amount+'₮'})});
  const j=await response.json();if(!response.ok||j.ok!==true||String(j.result?.chat?.id)!==String(e.CHAT_ID))throw Error('Telegram rejected');
@@ -172,12 +228,12 @@ function qpayPreview({now=Date.now,admit=qpayAdmission,getProvider=e=>provider(e
  async fetch(req,e,ctx={}){
   const p=new URL(req.url).pathname;
   if(!p.startsWith('/garden/qpay/'))return null;
-  if(!['/garden/qpay/begin','/garden/qpay/status','/garden/qpay/upload','/garden/qpay/replace','/garden/qpay/gift'].includes(p))return json({ok:false},404);
+  if(!['/garden/qpay/begin','/garden/qpay/status','/garden/qpay/upload','/garden/qpay/replace','/garden/qpay/gift','/garden/qpay/receipt'].includes(p))return json({ok:false},404);
   const o=req.headers.get('Origin'),h={'Access-Control-Allow-Origin':o&&o===e.QPAY_ORIGIN?o:'null','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Vary':'Origin'};
-  const reply=(v,s)=>json(v,s,h);
+  const reply=(v,s)=>json(v.status==='paid'?{...v,receiptAvailable:qpayReceiptEnabled(e)}:v,s,h);
   if(e.QPAY_PREVIEW!=='enabled'||!e.QPAY_ORIGIN||!e.GARDEN_DB)return reply({ok:false},404);
   const store=e.QPAY_GIFT_STORAGE==='supabase'?qpaySupabaseStore(e):e.QPAY_GIFTS;
-  if(!store)return reply({ok:false},404);
+  if(!store&&!p.endsWith('/receipt'))return reply({ok:false},404);
   if(o!==e.QPAY_ORIGIN)return reply({ok:false},403);
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:h});
   if(req.method!=='POST'||!/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||''))return reply({ok:false},405);
@@ -203,6 +259,7 @@ function qpayPreview({now=Date.now,admit=qpayAdmission,getProvider=e=>provider(e
    }
    if(!match(b.token))return reply({ok:false},400);
    const th=await digest(b.token);let row=await find(e,th);
+   if(p.endsWith('/receipt'))return await issueQpayReceipt(e,row,reply,now(),receiptTransport);
    if(p.endsWith('/begin')){
     if(!match(b.share)||!Number.isInteger(b.tier)||!prices[b.tier])return reply({ok:false},400);
     if(!row&&b.share===b.token)return reply({ok:false},400);
@@ -323,7 +380,7 @@ return qpayPreview();
 // Stitch only with a private copy of the active legacy runtime.
 function composeDursamjProductionQpayWorker(legacy, qpay) {
  if(!legacy||typeof legacy.fetch!=='function'||!qpay||typeof qpay.fetch!=='function')throw Error('Invalid runtime');
- const paths=new Set(['/garden/qpay/begin','/garden/qpay/status','/garden/qpay/upload','/garden/qpay/replace','/garden/qpay/gift']);
+ const paths=new Set(['/garden/qpay/begin','/garden/qpay/status','/garden/qpay/upload','/garden/qpay/replace','/garden/qpay/gift','/garden/qpay/receipt']);
  return {...legacy,
   fetch(req, env, ctx) {
    if(paths.has(new URL(req.url).pathname))return qpay.fetch(req,env,ctx);

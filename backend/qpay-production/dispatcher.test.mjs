@@ -10,7 +10,7 @@ test('only exact QPay paths change; related URLs and original argument/schedule 
   const req=new Request('https://app.example'+p);
   assert.equal(w.fetch(req,env,ctx),'legacy');assert.deepEqual(calls.pop(),['legacy',req,env,ctx]);
  }
- for(const p of ['begin','status','upload','gift','replace']){
+ for(const p of ['begin','status','upload','gift','replace','receipt']){
   const req=new Request('https://app.example/garden/qpay/'+p,{method:'OPTIONS'});
   assert.equal(w.fetch(req,env,ctx),'qpay');assert.deepEqual(calls.pop(),['qpay',req,env,ctx]);
  }

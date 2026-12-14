@@ -37,6 +37,49 @@ qRetryProof.onclick=()=>{qRetryProof.hidden=true;requestChallenge(pay,true);};pa
 const qVisibility=document.createElement('style');qVisibility.textContent='.qpayGuardHidden[hidden]{display:none!important}';document.head.append(qVisibility);
 const qr=document.createElement('div');
 qr.className='qpayPreview';qr.hidden=true;pay.append(qr);
+const receiptBox=document.createElement('section');receiptBox.hidden=true;receiptBox.className='qpayGuardHidden';receiptBox.style.cssText='margin:1rem 0';
+const receiptButton=document.createElement('button');receiptButton.type='button';receiptButton.className='btn';receiptButton.textContent='И-баримт авах';
+const receiptNote=document.createElement('p');receiptNote.setAttribute('role','status');
+const receiptResult=document.createElement('div');receiptResult.setAttribute('aria-live','polite');receiptBox.append(receiptButton,receiptNote,receiptResult);pay.append(receiptBox);
+let receiptToken=null,receiptBusy=false,receiptEpoch=0;
+function clearQReceipt(){
+ receiptEpoch++;receiptResult.replaceChildren();receiptNote.textContent='';receiptButton.disabled=false;receiptButton.hidden=false;receiptBusy=false;
+}
+dialog.addEventListener('close',clearQReceipt);window.addEventListener('pagehide',clearQReceipt);
+receiptButton.onclick=async()=>{
+ const current=qSession?.token;if(!current||receiptBusy||latestQ?.status!=='paid'||!latestQ.receiptAvailable)return;
+ const epoch=receiptEpoch;receiptBusy=true;receiptButton.disabled=true;
+ receiptResult.replaceChildren();receiptNote.textContent='И-баримт бэлтгэж байна…';
+ try{
+  // Do not request a paid receipt until its no-network QR reader is loaded.
+  const {default:makeQr}=await import('./vendor/qrcode.mjs');
+  if(!dialog.open||current!==qSession?.token||epoch!==receiptEpoch)return;
+  const j=await qpayCall(QPAY_PREVIEW_API,'receipt',{token:current});
+  if(!dialog.open||current!==qSession?.token||epoch!==receiptEpoch)return;
+  if(j.status!=='issued'||typeof j.ddtd!=='string'||!/^\d{33}$/.test(j.ddtd))throw Error('receipt not verified');
+  receiptButton.hidden=true;
+  const ref=document.createElement('p');ref.textContent='Баримтын дугаар: '+j.ddtd;receiptResult.append(ref);
+  let rendered=false;
+  if(typeof j.qrData==='string'&&/^[\x20-\x7e]{1,2400}$/.test(j.qrData)){
+   try{
+    const qr=makeQr(0,'L');qr.addData(j.qrData,'Byte');qr.make();
+    const qn=qr.getModuleCount(),px=4,edge=4,cv=document.createElement('canvas');cv.width=cv.height=(qn+edge*2)*px;
+    cv.style.cssText='width:min(100%,280px);height:auto;image-rendering:pixelated;display:block';cv.setAttribute('role','img');cv.setAttribute('aria-label','И-баримтын QR код');
+    const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.fillStyle='#000';
+    for(let y=0;y<qn;y++)for(let x=0;x<qn;x++)if(qr.isDark(y,x))c.fillRect((x+edge)*px,(y+edge)*px,px,px);
+    receiptResult.append(cv);rendered=true;
+   }catch{}
+  }
+  if(typeof j.lottery==='string'&&/^[A-Z0-9 -]{5,32}$/.test(j.lottery)){
+   const lotto=document.createElement('p');lotto.textContent='Сугалааны дугаар: '+j.lottery;receiptResult.append(lotto);rendered=true;
+  }
+  receiptNote.textContent=rendered?'И-баримтаа одоо бүртгүүлээрэй. QR болон сугалааны дугаар дахин харагдахгүй.':'Баримт өмнө үүссэн. Энэ удаа QR, сугалааны дугаар ирээгүй. Тусламж авахдаа захиалгын дугаараа хэлээрэй.';
+ }catch(err){
+  if(!dialog.open||current!==qSession?.token||epoch!==receiptEpoch)return;
+  receiptNote.textContent=err.reason==='receipt_retry'?'И-баримт түр үүссэнгүй. 30 секундын дараа энэ товчоор дахин оролдож болно.':'И-баримтын төлөв тодорхойгүй эсвэл үйлчилгээ түр ажиллахгүй байна. Дахин төлөхгүй. Тусламж авахдаа захиалгын дугаараа хэлээрэй.';
+ }finally{if(current===qSession?.token&&epoch===receiptEpoch){receiptBusy=false;receiptButton.disabled=false;}}
+};
+
 const qb=document.createElement('button');qb.type='button';qb.className='btn';qb.hidden=!QPAY_PREVIEW_API;qb.textContent='QPay-ээр төлөх';
 const qChooser=document.createElement('section'),manual=document.createElement('details');
 qChooser.hidden=true;qChooser.style.cssText='margin:12px 0;padding:12px;border:1px solid currentColor;border-radius:12px';
@@ -101,6 +144,8 @@ function renderQ(j){
  qInfo(j.giftExpired?'Бэлгийн холбоосын хугацаа дууссан.':j.ready?'Бэлэг бэлэн.':j.status==='paid'?'Төлбөр баталгаажсан. Дахин төлөх шаардлагагүй.':j.status==='expired'?'Нэхэмжлэхийн хугацаа дууссан. Хэрэв төлсөн бол дахин төлөлгүй төлөвөө шалгаарай.':'QPay төлбөр хүлээгдэж байна.');
  if(j.status!=='paid'||j.ready){fallback.hidden=true;recoveredModel=null;}
  swap.hidden=!j.canReplace;
+ if(receiptToken!==qSession.token){clearQReceipt();receiptToken=qSession.token;}
+ receiptBox.hidden=j.status!=='paid'||!j.receiptAvailable;
  const fingerprint=[j.code,j.ready,j.status,j.qr,j.plan,j.revision,j.giftExpired,j.retirementPending,JSON.stringify(j.urls||[])].join('|');
  if(lastShown===fingerprint)return;
  lastShown=fingerprint;qr.replaceChildren();

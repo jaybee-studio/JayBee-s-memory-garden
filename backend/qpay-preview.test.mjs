@@ -6,13 +6,14 @@ import {seal,unseal} from '../gift-crypto.mjs';
 import {provider,qpayPreview} from './qpay-preview.mjs';
 import {QPAY_CONSENT_VERSION} from '../qpay-terms.mjs';
 const origin='https://isolated.example', token='a'.repeat(64), share='b'.repeat(64), then=1760000000000;
-function rig() {
+function rig({receiptTransport}={}) {
  const db=new DatabaseSync(':memory:');db.exec(readFileSync(new URL('./qpay-preview.sql',import.meta.url),'utf8'));
+ db.exec(readFileSync(new URL('./qpay-ebarimt.sql',import.meta.url),'utf8'));
  const d1={prepare(sql){const stmt=db.prepare(sql);return {bind(...a){return {async first(){return stmt.get(...a)||null},async run(){return {meta:stmt.run(...a)}},async all(){return {results:stmt.all(...a)}}}}}}};
  let now=then,paid=false,amount=79900,telegrams=0,creates=0,failNotice=false,failUpload=false,failDelete=false;
  const r2=new Map(), env={QPAY_PREVIEW:'enabled',QPAY_NEW_SALES:'enabled',QPAY_CAPACITY_BYTES:'96000000',QPAY_ORIGIN:origin,GARDEN_DB:d1,QPAY_GIFTS:{async put(k,v){if(failUpload){failUpload=false;throw Error('storage transient')}r2.set(k,v);},async get(k){return r2.has(k)?{body:r2.get(k)}:null},async delete(k){if(failDelete)throw Error('delete pending');r2.delete(k);}}};
  const provider={create(){creates++;return {invoiceId:'invoice-test-01',amount,expiresAt:new Date(then+86400000).toISOString(),qrImage:'A'.repeat(64)}},check(){return {invoiceId:'invoice-test-01',amount,status:paid?'PAID':now>=then+86400000?'EXPIRED':'OPEN',paidAt:paid?new Date(now).toISOString():null}}};
- const worker=qpayPreview({now:()=>now,admit:async()=>true,getProvider:()=>provider,telegram:async()=>{telegrams++;if(failNotice)throw Error('not sent')}});
+ const worker=qpayPreview({now:()=>now,...(receiptTransport&&{receiptTransport}),admit:async()=>true,getProvider:()=>provider,telegram:async()=>{telegrams++;if(failNotice)throw Error('not sent')}});
  const post=async(route,data,o=origin)=>await worker.fetch(new Request(origin+'/garden/qpay/'+route,{method:'POST',headers:{Origin:o,'Content-Type':'application/json'},body:JSON.stringify(data)}),env);
  return {post,env,worker,db,r2,counts:()=>[creates,telegrams],change:newState=>{({now=now,paid=paid,amount=amount,failNotice=failNotice,failUpload=failUpload,failDelete=failDelete}=newState)}};
 }
@@ -229,4 +230,42 @@ test('pause blocks fresh invoice but preserves an existing invoice, paid upload 
  assert.equal((await (await t.post('upload',{token,share,cipher})).json()).ready,true);
  assert.deepEqual(await unseal(await (await t.post('gift',{share})).arrayBuffer(),r.code),sample);
  assert.deepEqual(t.counts(),[1,1]);
+});
+
+test('buyer-only receipt: separate flag, confirmed payment, fixed provider body, one claim, no stored lottery/QR',async()=>{
+ const requests=[],ddtd='0'.repeat(32)+'1';
+ const t=rig({receiptTransport:async (_e,k,p)=>{requests.push([k,p]);return {http:201,body:{status:'ISSUED',amount:79900,ddtd,lottery:'QA 12345678',qrData:'synthetic receipt only'}};}});
+ await t.post('begin',begin);assert.equal((await t.post('receipt',{token})).status,503);
+ t.env.QPAY_EBARIMT_ENABLED='enabled';t.env.VERIFY_API_KEY='test-only';
+ assert.equal((await t.post('receipt',{token})).status,403);
+ t.change({paid:true});const s=await (await t.post('status',{token})).json();assert.equal(s.status,'paid');assert.equal(s.receiptAvailable,true);
+ assert.equal((await t.post('receipt',{token:share})).status,403);
+ const requestsConcurrent=await Promise.all(Array.from({length:8},()=>t.post('receipt',{token,amount:1,name:'untrusted',customerRegNo:'1234567',consumerNo:'87654321'})));
+ const bodies=await Promise.all(requestsConcurrent.map(x=>x.json()));
+ assert.equal(requestsConcurrent[0].headers.get('cache-control'),'no-store');
+ assert.equal(bodies.filter(x=>x.qrData).length,1);assert.equal(bodies.filter(x=>x.lottery).length,1);
+ assert.deepEqual(requests,[[s.code+'-EBARIMT-v1',{amount:79900,name:'Дурсамжийн цэцэрлэг · Хайрын музей',paymentCode:'BANK_TRANSFER_QPAY'}]]);
+ assert.deepEqual(await (await t.post('receipt',{token})).json(),{ok:true,status:'issued',ddtd});
+ const row=t.db.prepare('SELECT * FROM qpay_ebarimt_receipts').get();
+ assert.deepEqual({...row},{order_code:s.code,first_attempt_at:then,attempted_at:then,state:'issued',attempts:1,ddtd});
+});
+test('lost, unknown, or malformed provider response cannot retry, return, or charge again',async()=>{
+ for(const respond of [
+  async()=>{throw Error('no acknowledgement')},
+  async()=>({http:424,body:{code:'RESULT_UNKNOWN'}}),
+  async()=>({http:201,body:{status:'ISSUED',amount:1,ddtd:'1'.repeat(33),qrData:'no'}})
+ ]){
+  let n=0;const t=rig({receiptTransport:async()=>{n++;return respond();}});Object.assign(t.env,{QPAY_EBARIMT_ENABLED:'enabled',VERIFY_API_KEY:'test-only'});
+  await t.post('begin',begin);t.change({paid:true});await t.post('status',{token});
+  const a=await (await t.post('receipt',{token})).json();assert.equal(a.reason,'receipt_pending');
+  t.change({now:then+200000000});const b=await (await t.post('receipt',{token})).json();assert.equal(b.reason,'receipt_pending');assert.equal(n,1);
+ }
+});
+test('explicit refunded upstream failure can repeat exactly once, identical key/body, never first 30 seconds',async()=>{
+ let attempts=[];const t=rig({receiptTransport:async(_e,k,p)=>{attempts.push([k,JSON.stringify(p)]);return {http:424,body:{code:'THIRD_PARTY'}};}});
+ Object.assign(t.env,{QPAY_EBARIMT_ENABLED:'enabled',QPAY_EBARIMT_API_KEY:'test-only'});await t.post('begin',begin);t.change({paid:true});await t.post('status',{token});
+ assert.equal((await (await t.post('receipt',{token})).json()).reason,'receipt_retry');
+ await t.post('receipt',{token});assert.equal(attempts.length,1);
+ t.change({now:then+30001});await Promise.all(Array.from({length:5},()=>t.post('receipt',{token})));
+ t.change({now:then+120000});await t.post('receipt',{token});assert.equal(attempts.length,2);assert.deepEqual(attempts[0],attempts[1]);
 });

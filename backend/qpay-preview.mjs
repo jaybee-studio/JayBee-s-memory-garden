@@ -1,3 +1,4 @@
+import {issueQpayReceipt,qpayReceiptEnabled,qpayReceiptTransport} from './qpay-ebarimt.mjs';
 import {qpayAdmission} from './qpay-admission.mjs';
 import {qpaySupabaseStore} from './qpay-supabase-store.mjs';
 import {QPAY_CONSENT_VERSION,QPAY_PREMIUM_PLANS} from '../qpay-terms.mjs';
@@ -28,7 +29,7 @@ export function provider(key,request=fetch){
  };
  return {create:(code,amount)=>call('',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':code},body:JSON.stringify({amount,description:'JayBee Studio · '+code})}),check:id=>call('/'+encodeURIComponent(id))};
 }
-export function qpayPreview({now=Date.now,admit=qpayAdmission,getProvider=e=>provider(e.VERIFY_API_KEY),telegram=async(e,r)=>{
+export function qpayPreview({now=Date.now,receiptTransport=qpayReceiptTransport,admit=qpayAdmission,getProvider=e=>provider(e.VERIFY_API_KEY),telegram=async(e,r)=>{
  if(!e.BOT_TOKEN||!e.CHAT_ID)throw Error('missing Telegram configuration');
  const response=await fetch('https://api.telegram.org/bot'+e.BOT_TOKEN+'/sendMessage',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:e.CHAT_ID,text:'Дурсамжийн цэцэрлэг · QPay төлөгдсөн ✅\nЗахиалга: '+r.code+'\nДүн: '+r.amount+'₮'})});
  const j=await response.json();if(!response.ok||j.ok!==true||String(j.result?.chat?.id)!==String(e.CHAT_ID))throw Error('Telegram rejected');
@@ -73,12 +74,12 @@ export function qpayPreview({now=Date.now,admit=qpayAdmission,getProvider=e=>pro
  async fetch(req,e,ctx={}){
   const p=new URL(req.url).pathname;
   if(!p.startsWith('/garden/qpay/'))return null;
-  if(!['/garden/qpay/begin','/garden/qpay/status','/garden/qpay/upload','/garden/qpay/replace','/garden/qpay/gift'].includes(p))return json({ok:false},404);
+  if(!['/garden/qpay/begin','/garden/qpay/status','/garden/qpay/upload','/garden/qpay/replace','/garden/qpay/gift','/garden/qpay/receipt'].includes(p))return json({ok:false},404);
   const o=req.headers.get('Origin'),h={'Access-Control-Allow-Origin':o&&o===e.QPAY_ORIGIN?o:'null','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Vary':'Origin'};
-  const reply=(v,s)=>json(v,s,h);
+  const reply=(v,s)=>json(v.status==='paid'?{...v,receiptAvailable:qpayReceiptEnabled(e)}:v,s,h);
   if(e.QPAY_PREVIEW!=='enabled'||!e.QPAY_ORIGIN||!e.GARDEN_DB)return reply({ok:false},404);
   const store=e.QPAY_GIFT_STORAGE==='supabase'?qpaySupabaseStore(e):e.QPAY_GIFTS;
-  if(!store)return reply({ok:false},404);
+  if(!store&&!p.endsWith('/receipt'))return reply({ok:false},404);
   if(o!==e.QPAY_ORIGIN)return reply({ok:false},403);
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:h});
   if(req.method!=='POST'||!/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||''))return reply({ok:false},405);
@@ -104,6 +105,7 @@ export function qpayPreview({now=Date.now,admit=qpayAdmission,getProvider=e=>pro
    }
    if(!match(b.token))return reply({ok:false},400);
    const th=await digest(b.token);let row=await find(e,th);
+   if(p.endsWith('/receipt'))return await issueQpayReceipt(e,row,reply,now(),receiptTransport);
    if(p.endsWith('/begin')){
     if(!match(b.share)||!Number.isInteger(b.tier)||!prices[b.tier])return reply({ok:false},400);
     if(!row&&b.share===b.token)return reply({ok:false},400);

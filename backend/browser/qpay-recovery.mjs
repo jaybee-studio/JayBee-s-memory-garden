@@ -8,13 +8,13 @@ import {qpayPreview} from '../qpay-preview.mjs';
 import {unseal} from '../../gift-crypto.mjs';
 const {chromium,devices}=createRequire(import.meta.url)('playwright');
 const db=new DatabaseSync(':memory:');
-db.exec(readFileSync('./backend/qpay-preview.sql','utf8'));
+db.exec(readFileSync('./backend/qpay-preview.sql','utf8'));db.exec(readFileSync('./backend/qpay-ebarimt.sql','utf8'));
 const d1={prepare(sql){const stmt=db.prepare(sql);return {bind(...a){return {async first(){return stmt.get(...a)||null},async run(){return {meta:stmt.run(...a)}},async all(){return {results:stmt.all(...a)}}}}}}};
 const objects=new Map(), invoices=new Map();let begins=0,tg=0,failNext=false,attempts=0,clock=Date.now;
 const simulate={create(code,amount){begins++;const invoiceId='localmock-'+begins,record={invoiceId,amount,status:'OPEN',expiresAt:new Date(Date.now()+86400000).toISOString(),urls:[{name:'Mock bank',link:'bankmock://invoice/'+invoiceId}]};invoices.set(invoiceId,record);return record;},check:id=>invoices.get(id)};
 let challengeEnabled=false,widgetLoads=0;
 const admitted=new Set();
-const worker=qpayPreview({now:()=>clock(),admit:async(_e,_req,b,hash)=>{
+let receipts=0; const worker=qpayPreview({receiptTransport:async()=>{receipts++;return {http:201,body:{status:'ISSUED',amount:39900,ddtd:'1'.repeat(33),lottery:'QA 12345678',qrData:'12345678901234567890'}}},now:()=>clock(),admit:async(_e,_req,b,hash)=>{
  if(!challengeEnabled||admitted.has(hash))return true;
  if(b.challenge!=='synthetic-turnstile-proof')return false;
  admitted.add(hash);return true;
@@ -34,7 +34,7 @@ const srv=createServer(async(req,res)=>{try{
 }catch{res.writeHead(500).end()}});
 await new Promise(r=>srv.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+srv.address().port;
-const env={QPAY_PREVIEW:'enabled',QPAY_CAPACITY_BYTES:'96000000',QPAY_ORIGIN:origin,GARDEN_DB:d1,QPAY_GIFTS:{async put(k,v){attempts++;if(failNext){failNext=false;throw Error('mock transient error')};objects.set(k,v);},async get(k){return objects.has(k)?{body:objects.get(k)}:null},async delete(k){objects.delete(k);}}};
+const env={QPAY_PREVIEW:'enabled',QPAY_NEW_SALES:'enabled',QPAY_EBARIMT_ENABLED:'enabled',VERIFY_API_KEY:'mock-test-only',QPAY_CAPACITY_BYTES:'96000000',QPAY_ORIGIN:origin,GARDEN_DB:d1,QPAY_GIFTS:{async put(k,v){attempts++;if(failNext){failNext=false;throw Error('mock transient error')};objects.set(k,v);},async get(k){return objects.has(k)?{body:objects.get(k)}:null},async delete(k){objects.delete(k);}}};
 let browser;try{
  browser=await chromium.launch({...(process.env.CHROMIUM_EXECUTABLE&&{executablePath:process.env.CHROMIUM_EXECUTABLE}),args:['--no-sandbox']});
  async function context(mobile){
@@ -61,7 +61,7 @@ let browser;try{
   lastUrl=p.url();assert.match(lastUrl,/#qpay=/);return data;
  }
  function pay(){const i=[...invoices.values()].at(-1);i.status='PAID';i.paidAt=new Date().toISOString();}
- const names=await start(0,20);const saved=lastUrl;assert.equal(objects.size,0);assert.equal(begins,1);
+ const names=await start(0,20);const saved=lastUrl;assert.equal(objects.size,0);assert.equal(begins,1);assert.equal(await p.getByRole('button',{name:'И-баримт авах'}).count(),0);
  await p.goto('about:blank');pay();failNext=true;await p.goto(saved);
  await p.getByText(/Дахин төлөхгүйгээр төлөвөө шалгана/).waitFor({timeout:12000});
  await p.getByRole('link',{name:'Бэлгээ нээх',exact:true}).waitFor({timeout:18000});
@@ -69,6 +69,16 @@ let browser;try{
  assert.deepEqual([begins,tg,objects.size,attempts],[1,1,1,2]);
  const m=await unseal([...objects.values()][0].buffer,gift.split('.').at(-1));assert.equal(m.memories.length,20);assert.equal(m.names,names);
  const r=await receiver.newPage();await r.goto(gift);await r.locator('#giftAccess form button').click();await r.getByText(names+' · Цэцэрлэг бэлэн').waitFor();assert(await r.getByRole('button',{name:/3D цэцэрлэгээр аялах/}).isVisible());
+ assert.equal(await r.getByRole('button',{name:'И-баримт авах'}).count(),0);
+ await p.getByRole('button',{name:'И-баримт авах'}).click();
+ await p.getByRole('img',{name:'И-баримтын QR код'}).waitFor();
+ await p.getByText('Сугалааны дугаар: QA 12345678').waitFor();
+ assert.equal(await p.locator('canvas[aria-label="И-баримтын QR код"]').evaluate(cv=>cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data.some((v,i)=>i%4!==3&&v===0)),true);
+ assert.equal(receipts,1);
+ await p.reload();await p.getByRole('button',{name:'И-баримт авах'}).click();
+ await p.getByText(/Баримт өмнө үүссэн/).waitFor();
+ assert.equal(await p.getByRole('img',{name:'И-баримтын QR код'}).count(),0);assert.equal(receipts,1);
+ console.log('PASS real mobile buyer entry with mock eBarimt: paid owner sees local QR just once, reload shows only reference; recipient has no receipt access.');
  console.log('PASS 20-photo mobile checkout: no unpaid upload; tab close + transient storage failure; same paid invoice recovered and fresh mobile context opens gift. Provider/Telegram mocked.');
  for(const [tier,num] of [[1,50],[2,100]]){
   const names=await start(tier,num);pay();await p.getByRole('link',{name:'Бэлгээ нээх',exact:true}).waitFor({timeout:18000});

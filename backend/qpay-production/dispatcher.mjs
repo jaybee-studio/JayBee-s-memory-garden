@@ -1,7 +1,7 @@
 // Stitch only with a private copy of the active legacy runtime.
 export function composeQpayWorker(legacy, qpay) {
  if(!legacy||typeof legacy.fetch!=='function'||!qpay||typeof qpay.fetch!=='function')throw Error('Invalid runtime');
- const paths=new Set(['/garden/qpay/begin','/garden/qpay/status','/garden/qpay/upload','/garden/qpay/replace','/garden/qpay/gift']);
+ const paths=new Set(['/garden/qpay/begin','/garden/qpay/status','/garden/qpay/upload','/garden/qpay/replace','/garden/qpay/gift','/garden/qpay/receipt']);
  return {...legacy,
   fetch(req, env, ctx) {
    if(paths.has(new URL(req.url).pathname))return qpay.fetch(req,env,ctx);

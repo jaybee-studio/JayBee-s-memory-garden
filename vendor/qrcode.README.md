@@ -1,0 +1,1 @@
+Unmodified local browser module, [QR Code Generator by Kazuhiko Arase](https://github.com/kazuhikoarase/qrcode-generator/blob/83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8/js/dist/qrcode.mjs), pinned to `83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8`, MIT. Loaded only by the buyer when opening receipt issuance. Receipt data never leaves the browser for QR rendering.
