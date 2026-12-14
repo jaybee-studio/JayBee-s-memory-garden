@@ -11,6 +11,8 @@ import {seal,unseal} from './gift-crypto.mjs';
 const $=id=>document.getElementById(id),dialog=$('mgOrder'),form=$('mgOrderForm'),submit=$('mgOrderSubmit'),status=$('mgOrderStatus'),pay=$('mgPayment');
 const api='https://jaybee.jakj8334.workers.dev',names=['Нандин дурсамж','Хайрын музей','Мөнхийн цэцэрлэг'],prices=[39900,79900,149900],hex=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
 let qSession, qSeq=0;
+// Automatic bank fallback is safe only for a fresh local attempt whose every QPay rejection happened before invoice creation.
+let qMayUseBank=false;
 let selected,model,session,busy=false,pollId=0,cipher=null,terminal=false;
 const copy=async (s,b)=>{try{await navigator.clipboard.writeText(s);b.textContent='Хууллаа'}catch{b.textContent=s}};
 const call=async(path,data)=>{const r=await fetch(api+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});const j=await r.json();if(!r.ok||!j.ok)throw Error('Серверээс баталгаатай хариу ирсэнгүй.');return j};
@@ -135,7 +137,7 @@ if(QPAY_PREVIEW_API){
 }
 function prepareQPurchase(){
  if(!QPAY_PREVIEW_API)return;
- resumeDraftMode=false;qConsent.closest('label').hidden=false;qb.textContent='QPay QR үүсгэх';
+ qMayUseBank=false;resumeDraftMode=false;qConsent.closest('label').hidden=false;qb.textContent='QPay QR үүсгэх';
  const available=openQpayCheckout&&!!model&&model.tier===selected.tier;
  receiptEmail.value='';receiptEmailConfirm.value='';receiptEmailConsent.checked=false;receiptEmailStart=null;
  manual.hidden=false;manual.open=!available;qChooser.hidden=!available;qConsent.checked=false;qStartNote.textContent='';
@@ -321,27 +323,31 @@ swap.onsubmit=async e=>{
 qb.onclick=async()=>{
  if(qChallenge?.visible&&!qProof){qChallenge.focus();return;}
  if(resumeDraftMode){if(!busy&&readReceiptEmail()){qChooser.hidden=true;pay.hidden=false;qInfo('Захиалгыг үргэлжлүүлж байна…');void qPoll(++qSeq);}return;}
+ if(session){qStartNote.textContent='Банкны захиалга эхэлсэн байна. Давхар төлөхгүйгээр төлөвөө шалгана уу.';return;}
  if(busy||!openQpayCheckout||!selected||!model||model.tier!==selected.tier){if(!busy&&QPAY_PREVIEW_API)qStartNote.textContent='Эхлээд өөрийн зургаар цэцэрлэгээ үүсгэнэ үү.';return;}
  const f=new FormData(form);if(!qConsent.checked||f.get('website')){qStartNote.textContent='Үргэлжлүүлэхийн тулд зөвшөөрлөө тэмдэглэнэ үү.';return;}
  if(!receiptEmailStart&&!readReceiptEmail())return;
  busy=true;qb.disabled=true;submit.disabled=true;planSelect.disabled=true;
  qStartNote.textContent=qProof?'Шалгалт дууслаа. QR үүсгэж байна…':'Захиалгыг бэлтгэж байна…';
- let triedProof=false;
+ let triedProof=false,qPreviouslySafe=false;
  try{
   if(!qSession){
    const built=await compress(model);const local={token:hex(),share:hex(),key:built.code};
    const recovery=await bytes64((await seal(withoutPhotos(model),local.key)).bytes);
    if(recovery.length>120000)throw Error('Захиалгын бичвэр хэт урт байна.');
    await saveDraft(local.token,{cipher:await bytes64(built.bytes),tier:selected.tier,plan:selected.tier===2?planSelect.value:null,recovery,consentVersion:QPAY_CONSENT_VERSION});
-   qSession=local;history.replaceState(null,'',recoveryQ());
+   qSession=local;qMayUseBank=true;history.replaceState(null,'',recoveryQ());
   }
   const d=await readQDraft();
   const proof=oneChallengeProof();triedProof=!!proof.challenge;
+  qPreviouslySafe=qMayUseBank;qMayUseBank=false;
   const j=await qpayCall(QPAY_PREVIEW_API,'begin',{token:qSession.token,share:qSession.share,tier:d.tier,...(d.plan?{plan:d.plan}:{}),recovery:d.recovery,consent:d.consentVersion===QPAY_CONSENT_VERSION,consentVersion:d.consentVersion,...(receiptEmailStart||{}),...proof});
   receiptEmail.value='';receiptEmailConfirm.value='';receiptEmailStart=null;
   qStartNote.textContent='';renderQ(j);void qPoll(++qSeq);
  }catch(err){
-  if(['capacity_unreserved','receipt_email_unavailable','receipt_email_required'].includes(err.reason)&&qSession){const token=qSession.token;qSession=null;sessionDraft=null;history.replaceState(null,'',location.pathname+location.search);await saveDraft(token,null).catch(()=>{});manual.open=true;}
+  const safelyRejected=qPreviouslySafe&&((err.status===429&&err.reason==='admission_required')||['capacity_unreserved','new_sales_paused','receipt_email_unavailable','receipt_email_required'].includes(err.reason));
+  if(safelyRejected)qMayUseBank=true;
+  if(safelyRejected&&['capacity_unreserved','receipt_email_unavailable','receipt_email_required'].includes(err.reason)&&qSession){const token=qSession.token;qSession=null;sessionDraft=null;history.replaceState(null,'',location.pathname+location.search);await saveDraft(token,null).catch(()=>{});manual.open=true;}
   qStartNote.textContent=err.message||'Захиалгыг түр эхлүүлж чадсангүй.';
   if(qSession&&(!err.reason||err.status>=500)&&!['new_sales_paused','receipt_email_unavailable','capacity_reserved'].includes(err.reason)){
    qStartNote.textContent='Нэхэмжлэх үүссэн эсэхийг шалгаж байна…';
@@ -350,14 +356,14 @@ qb.onclick=async()=>{
   }
  if(err.reason==='admission_required'){
    if(qChallenge&&!triedProof){qStartNote.textContent='QR үүсгэхийн өмнө доорх аюулгүй байдлын шалгалтыг дуусгана уу.';setTimeout(()=>{if(dialog.open&&!busy)requestChallenge(qChooser,false);},0);}
-   else qStartNote.textContent='Шалгалт баталгаажаагүй тул QR гараагүй. Түр хүлээгээд «QPay QR үүсгэх» дээр дахин дарна уу.';
+   else qStartNote.textContent=qMayUseBank?'Шалгалт баталгаажаагүй. QPay нэхэмжлэх үүсээгүй. Дахин оролдох эсвэл банкны шилжүүлгийг сонгож болно.':'Шалгалт баталгаажаагүй тул QR гараагүй. Дахин мөнгө шилжүүлэхгүйгээр энэ захиалгын төлөвийг шалгана уу.';
   }
  }
- finally{busy=false;qb.disabled=false;submit.disabled=!!qSession;planSelect.disabled=!!qSession;}
+ finally{busy=false;qb.disabled=false;submit.disabled=!!qSession&&!qMayUseBank;planSelect.disabled=!!qSession;}
 };
 const qm=/^#qpay=([a-f0-9]{64})[.]([a-f0-9]{64})[.]([A-Za-z0-9_-]{43})$/.exec(location.hash);
 if(qm&&QPAY_PREVIEW_API){manual.hidden=true;$('mgTryPhotos').hidden=true;qSession={token:qm[1],share:qm[2],key:qm[3]};form.hidden=true;pay.hidden=false;$('mgBankDetails').hidden=true;$('mgCopyPay').hidden=true;qInfo('Захиалгын төлөв шалгаж байна…');dialog.showModal();void qPoll(++qSeq);}
-form.onsubmit=async e=>{e.preventDefault();if(busy||qSession)return;if(!model||model.tier!==selected.tier){status.textContent='Эхлээд өөрийн зургаар цэцэрлэгээ үүсгэнэ үү.';return}const f=new FormData(form),v=k=>String(f.get(k)||'').trim();if(!v('name')||!v('facebook')||v('website')||f.get('consent')!=='on')return;busy=true;submit.disabled=true;status.textContent='Зургуудыг шифрлэж байна…';try{if(!session){const result=await compress(model);session={token:hex(),share:hex(),key:result.code};const bytes=new Uint8Array(await result.bytes.arrayBuffer());let out='';for(let i=0;i<bytes.length;i+=16384)out+=String.fromCharCode(...bytes.subarray(i,i+16384));cipher=btoa(out)}if(window.GARDEN_PREVIEW===true){status.textContent='Preview: шифрлэлт амжилттай. Бодит захиалга, төлбөр, зураг байршуулалт хийгдээгүй.';return}history.replaceState(null,'',recoveryLink());const j=await call('/garden/order',{token:session.token,share:session.share,cipher,tier:selected.tier,name:v('name'),facebook:v('facebook'),phone:v('phone'),met:v('met'),delivery:v('delivery'),notes:v('notes'),consent:true});if(j.amount!==prices[selected.tier])throw Error('Үнийн мэдээлэл зөрүүтэй.');session.code=j.code;cipher=null;model=null;form.hidden=true;status.textContent='Захиалга бүртгэгдлээ. Шалгах холбоосоо хадгална уу.';pay.hidden=false;recovery.hidden=false;$('mgBankDetails').hidden=true;$('mgCopyPay').hidden=true;poll(++pollId)}catch(e){status.textContent=e.message+' Дахин оролдоход ижил захиалгын код ашиглана.';if(session&&location.hash.startsWith('#checkout=')){pay.hidden=false;recovery.hidden=false;$('mgBankDetails').hidden=true;$('mgCopyPay').hidden=true;poll(++pollId)}}finally{busy=false;submit.disabled=false}};
+form.onsubmit=async e=>{e.preventDefault();if(busy){status.textContent='Өмнөх хүсэлтийг шалгаж байна. Түр хүлээнэ үү.';return}if(qSession&&!qMayUseBank){status.textContent='QPay нэхэмжлэхийн төлөв тодорхойгүй байна. Давхар төлбөрөөс сэргийлж банкны захиалга илгээгээгүй.';return}if(!model||model.tier!==selected.tier){status.textContent='Эхлээд өөрийн зургаар цэцэрлэгээ үүсгэнэ үү.';return}const f=new FormData(form),v=k=>String(f.get(k)||'').trim();if(!v('name')||!v('facebook')||v('website')||f.get('consent')!=='on'){status.textContent='Нэр, Facebook хаяг болон зөвшөөрлөө шалгана уу.';return}busy=true;submit.disabled=true;status.textContent='Зургуудыг шифрлэж байна…';try{if(qSession){const old=qSession.token;qSeq++;qChallenge?.hide();qProof=null;await saveDraft(old,null);qSession=null;qMayUseBank=false;sessionDraft=null;history.replaceState(null,'',location.pathname+location.search);}if(!session){const result=await compress(model);session={token:hex(),share:hex(),key:result.code};const bytes=new Uint8Array(await result.bytes.arrayBuffer());let out='';for(let i=0;i<bytes.length;i+=16384)out+=String.fromCharCode(...bytes.subarray(i,i+16384));cipher=btoa(out)}if(window.GARDEN_PREVIEW===true){status.textContent='Preview: шифрлэлт амжилттай. Бодит захиалга, төлбөр, зураг байршуулалт хийгдээгүй.';return}history.replaceState(null,'',recoveryLink());const j=await call('/garden/order',{token:session.token,share:session.share,cipher,tier:selected.tier,name:v('name'),facebook:v('facebook'),phone:v('phone'),met:v('met'),delivery:v('delivery'),notes:v('notes'),consent:true});if(j.amount!==prices[selected.tier])throw Error('Үнийн мэдээлэл зөрүүтэй.');session.code=j.code;cipher=null;model=null;form.hidden=true;status.textContent='Захиалга бүртгэгдлээ. Шалгах холбоосоо хадгална уу.';pay.hidden=false;recovery.hidden=false;$('mgBankDetails').hidden=true;$('mgCopyPay').hidden=true;poll(++pollId)}catch(e){status.textContent=e.message+' Дахин оролдоход ижил захиалгын код ашиглана.';if(session&&location.hash.startsWith('#checkout=')){pay.hidden=false;recovery.hidden=false;$('mgBankDetails').hidden=true;$('mgCopyPay').hidden=true;poll(++pollId)}}finally{busy=false;submit.disabled=false}};
 const match=/^#checkout=([a-f0-9]{64})\.([a-f0-9]{64})\.([A-Za-z0-9_-]{43})$/.exec(location.hash);if(match&&window.GARDEN_PREVIEW!==true){session={token:match[1],share:match[2],key:match[3]};form.hidden=true;pay.hidden=false;recovery.hidden=false;$('mgBankDetails').hidden=true;$('mgCopyPay').hidden=true;dialog.showModal();status.textContent='Захиалгын төлөв шалгаж байна…';poll(++pollId)}
 
 if(!location.hash.startsWith('#garden='))mountOrderLookup();
