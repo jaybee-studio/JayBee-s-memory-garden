@@ -1,4 +1,4 @@
-import * as qConfig from './qpay-config.mjs';
+import * as qConfig from './qpay-config.mjs?v=8640b8f';
 import { createQpayChallenge } from './qpay-turnstile.mjs';
 const { QPAY_PREVIEW_API, QPAY_TURNSTILE_SITE_KEY, QPAY_NEW_CHECKOUT_ENABLED=false }=qConfig;
 const openQpayCheckout=!!(QPAY_PREVIEW_API&&QPAY_TURNSTILE_SITE_KEY&&QPAY_NEW_CHECKOUT_ENABLED);
