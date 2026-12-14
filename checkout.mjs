@@ -191,6 +191,7 @@ async function qPoll(id){
   try{j=await qpayCall(QPAY_PREVIEW_API,'status',{token:qSession.token});}
   catch(err){
    if(err.status!==404)throw err;
+   if(!openQpayCheckout){qInfo('Шинэ QPay захиалга түр хаалттай. Хэрэв төлсөн бол дахин бүү төл; захиалгын тусламжтай холбогдоно уу.');return;}
    const d=await readQDraft();
    if(!d?.recovery){qInfo('Энэ холбоосоор захиалга олдсонгүй. Мөнгө шилжүүлэхгүй. Анх ашигласан хөтчөөс нээнэ үү.');return;}
    const proof=oneChallengeProof();triedProof=!!proof.challenge;
