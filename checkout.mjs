@@ -62,12 +62,14 @@ const qVisibility=document.createElement('style');qVisibility.textContent=`
 #mgOrder section.qpayAppLinks{padding:14px;margin:0 0 12px;background:#fff;border:1px solid #e1d6ca;border-radius:16px;color:#24382d}
 #mgOrder section.qpayAppLinks h3{margin:0;font-size:1rem}
 #mgOrder section.qpayAppLinks p{margin:9px 0 0}
-#mgOrder section.qpayAppLinks a{min-height:48px;min-width:0;display:flex;align-items:center;gap:8px;padding:8px 10px;background:#f8f5ef;color:#24382d;border:1px solid #d9d1c6;text-align:left;line-height:1.2}
-#mgOrder section.qpayAppLinks a:hover{border-color:#3e5b49;background:#f0f5ef}
+#mgOrder section.qpayAppLinks a.btn:not(.primary){box-sizing:border-box;min-height:48px;min-width:0;display:flex;justify-content:flex-start;align-items:center;gap:7px;padding:7px 8px;background:#f8f5ef;color:#24382d;border:1px solid #d9d1c6;text-align:left;line-height:1.2;font-size:.82rem;white-space:normal}
+#mgOrder section.qpayAppLinks a.btn:not(.primary):hover{border-color:#3e5b49;background:#f0f5ef}
 #mgOrder section.qpayAppLinks a:focus-visible{outline:2px solid #3e5b49;outline-offset:2px}
-#mgOrder section.qpayAppLinks a img{display:block;width:30px;height:30px;object-fit:contain;flex:none;border-radius:6px}
+#mgOrder section.qpayAppLinks a img{display:block;width:28px;height:28px;object-fit:contain;flex:none;border-radius:6px}
 #mgOrder section.qpayAppLinks a span{min-width:0;overflow-wrap:anywhere}
-#mgOrder .qpayAppLinks div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px;margin-top:10px}
+#mgOrder .qpayAppLinks .qpayBankGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px}
+@media(max-width:620px){#mgOrder .qpayAppLinks .qpayBankGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){#mgOrder section.qpayAppLinks{padding:8px}#mgOrder section.qpayAppLinks a.btn:not(.primary){gap:5px;padding:6px;font-size:.76rem}#mgOrder section.qpayAppLinks a img{width:22px;height:22px}}
 @media(max-width:720px){#mgOrder .qpayScan{padding:10px}#mgOrder .qpayScan img{width:min(100%,220px);padding:8px}}
 @media(max-width:420px){#mgOrder{padding:16px}#mgOrder .qpayCheckout{padding:13px}}
 `;document.head.append(qVisibility);
@@ -220,22 +222,23 @@ function renderQ(j){
   appSummary.textContent='Банкны апп-аар төлөх';appLinks.append(appSummary);
   const tip=document.createElement('p');
   tip.textContent='Энэ утсаараа төлөх бол доороос апп-аа сонгоно уу.';appLinks.append(tip);
-  const apps=document.createElement('div');
-  // Use the provider's logo; older invoices may only have names and links.
-  const knownLogos={khanbank:'khanbank',tdbbank:'tdbbank','socialpay-payment':'socialpay'};
+  const apps=document.createElement('div');apps.className='qpayBankGrid';
+  // Official icons from https://qpay.mn/q, matched to names on existing invoices.
+  const appBrands={"khanbank":["khanbank.webp","ХААН Банк"],"tdb":["tdbv2.webp","Худалдаа хөгжлийн банк"],"tradeanddevelopmentbank":["tdbv2.webp","Худалдаа хөгжлийн банк"],"socialpay":["socialpay.webp","SocialPay"],"statebank30":["statebank.webp","Төрийн банк 3.0"],"xacbank":["xacbank.webp","ХасБанк"],"capitronbank":["capitron-bank.webp","Капитрон банк"],"bogdbank":["bogd-bank.webp","Богд банк"],"nibank":["nibank.webp","Үндэсний хөрөнгө оруулалтын банк"],"nationalinvestmentbank":["nibank.webp","Үндэсний хөрөнгө оруулалтын банк"],"mostmoney":["most-money.webp","Most Money"],"transbank":["transbank.webp","ТрансБанк"],"mbank":["mbank.webp","М банк"],"arigbank":["arig-bank.webp","Ариг банк"],"chinggiskhaan":["ckbank.webp","Чингис Хаан Банк"],"chinggiskhaanbank":["ckbank.webp","Чингис Хаан Банк"],"monpay":["monpay.webp","Monpay"],"toki":["tokipay.webp","Toki"],"tokiapp":["tokipay.webp","Toki"],"ardapp":["ard.webp?v=2","Ард Апп"],"hipay":["hipay.webp","Hipay"],"happypay":["tdbwallet.webp","Happy Pay"],"sono":["sono.webp","Sono"],"payon":["payon.webp","PayOn"],"tino":["tino.webp","Tino"],"netpay":["netpay.webp","NetPay"],"passmn":["pass.webp","Pass.mn"],"qpaywallet":["qpay-wallet.webp","QPay Wallet"]};
   for(const u of Array.isArray(j.urls)?j.urls:[]){
    if(!u||typeof u.link!=='string'||!/^[a-z][a-z0-9+-]{1,25}:[/][/]/i.test(u.link)||/^(javascript|data|file|blob|chrome|intent|ftp):/i.test(u.link))continue;
    const name=typeof u.name==='string'?u.name.trim():'';
    if(!name)continue;
    const a=document.createElement('a');a.className='btn';a.href=u.link;a.rel='noreferrer';
-   const scheme=u.link.split(':',1)[0].toLowerCase();
-   const fallbackLogo=Object.hasOwn(knownLogos,scheme)?'https://qpay.mn/q/logo/'+knownLogos[scheme]+'.png':'';
-   const logo=typeof u.logo==='string'&&/^https:\/\/qpay\.mn\/q\/logo\/[a-z0-9_-]+\.(?:png|webp|jpe?g)$/i.test(u.logo)?u.logo:fallbackLogo;
+   const brandKey=name.toLowerCase().replace(/[^a-z0-9]/g,'');
+   const brand=Object.hasOwn(appBrands,brandKey)?appBrands[brandKey]:null;
+   const providerLogo=typeof u.logo==='string'&&/^https:\/\/qpay\.mn\/q\/(?:logo|img)\/[a-z0-9_-]+\.(?:png|webp|jpe?g)(?:\?v=\d+)?$/i.test(u.logo)?u.logo:'';
+   const logo=brand?'https://qpay.mn/q/img/'+brand[0]:providerLogo;
    if(logo){
-    const img=document.createElement('img');img.width=30;img.height=30;img.alt='';img.referrerPolicy='no-referrer';img.decoding='async';
+    const img=document.createElement('img');img.width=30;img.height=30;img.alt='';img.referrerPolicy='no-referrer';img.decoding='async';img.loading='lazy';
     img.onerror=()=>img.remove();img.src=logo;a.append(img);
    }
-   const label=document.createElement('span');label.textContent=name;a.append(label);apps.append(a);
+   const label=document.createElement('span');label.textContent=brand?.[1]||name;a.append(label);apps.append(a);
   }
   if(apps.childElementCount){appLinks.append(apps);qr.prepend(box,appLinks);}
   else qr.prepend(box);
