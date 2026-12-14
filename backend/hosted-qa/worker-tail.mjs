@@ -16,6 +16,23 @@ const qaFile64=async result=>{
  let str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return btoa(str);
 };
+// Genuine 1×1 synthetic JPEG; opaque comment segments make the complete
+// image a valid, deterministic multi-megabyte upload without real photos.
+function qaLargeImage(){
+ const base=Uint8Array.from(atob('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABELDA8MChEPDg8TEhEUGSobGRcXGTMkJh4qPDU/Pjs1OjlDS2BRQ0daSDk6U3FUWmNma2xrQFB2fnRofWBpa2f/2wBDARITExkWGTEbGzFnRTpFZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2f/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCWAenv/9k='),x=>x.charCodeAt());
+ const target=3373400, out=new Uint8Array(target);let pos=20;
+ out.set(base.subarray(0,20));
+ while(target-pos-(base.length-20)>0){
+  const remaining=target-pos-(base.length-20);
+  const n=Math.min(65000,remaining);if(n<4)throw Error('qa_synthetic_jpeg_marker');
+  out.set([255,254,(n-2)>>8,(n-2)&255],pos);
+  out.fill(81,pos+4,pos+n);
+  pos+=n;
+ }
+ out.set(base.subarray(20),pos);
+ let packed='';for(let i=0;i<out.length;i+=8192)packed+=String.fromCharCode(...out.subarray(i,i+8192));
+ return 'data:image/jpeg;base64,'+btoa(packed);
+}
 function qaEnv(e,lane){
  const primary=e.GARDEN_DB||e.PILOT_DB;
  // Fixed audited identifier; no request data is interpolated except an allowlisted lane.
@@ -110,12 +127,16 @@ async function qaRun(iso,lane){
  const cfg={QPAY_ORIGIN:QA_ORIGIN,QPAY_PREVIEW:'enabled',QPAY_CAPACITY_BYTES:'14400000',GARDEN_DB:iso.isolatedDb,QPAY_GIFTS:iso.store};
  const post=(route,p)=>engine.fetch(new Request(QA_ORIGIN+'/garden/qpay/'+route,{method:'POST',headers:{Origin:QA_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify(p)}),cfg);
  const token=qaHex(32), share=qaHex(32), role={token,share};
- const plan=lane==='run7'?'days7':lane==='run30'?'days30':'lifetime';
+ const plan=lane==='run7'?'days7':(lane==='run30'||lane==='runlarge')?'days30':'lifetime';
  const days=plan==='days7'?7:30;
  const sample={tier:2,names:'SYNTHETIC QA',letter:'No real customer data',since:'2026-01-01',memories:[{imageUrl:'data:image/jpeg;base64,AA==',title:'test-old'}]};
- const initial=await qaGift.seal(sample), backup=await qaFile64(initial);
+ const large=lane==='runlarge';
+ const shipped=large?{...sample,memories:[{...sample.memories[0],imageUrl:qaLargeImage()}]}:sample;
+ const initial=await qaGift.seal(shipped), backup=await qaFile64(initial);
+ if(large)qaExpect(initial.bytes.size>=4450000&&initial.bytes.size<=4550000,'qa_large_fixture_out_of_range');
+ const metadata=large?await qaFile64(await qaGift.seal(sample,initial.code)):backup;
  const terms={consent:true,consentVersion:QPAY_CONSENT_VERSION};
- const entry={...role,tier:2,plan,...terms,recovery:backup};
+ const entry={...role,tier:2,plan,...terms,recovery:metadata};
  const created=await (await post('begin',entry)).json();
  qaExpect(created.ok&&created.status==='pending'&&created.amount===QPAY_PREMIUM_PLANS[plan].amount,'plan_or_price');
  const dup=await (await post('begin',entry)).json();
@@ -128,7 +149,7 @@ async function qaRun(iso,lane){
  }
  invoices.get(created.code).paid=ts;pays++;
  const settled=await (await post('status',{token})).json();
- qaExpect(settled.ok&&settled.status==='paid'&&!settled.ready&&settled.recovery===backup,'settlement_or_recovery');
+ qaExpect(settled.ok&&settled.status==='paid'&&!settled.ready&&settled.recovery===metadata,'settlement_or_recovery');
  qaExpect((await post('gift',{share})).status===404,'unfinished_gift_visible');
  ts+=2*qaDay;
  const upload=await (await post('upload',{...role,cipher:backup})).json();
@@ -151,12 +172,12 @@ async function qaRun(iso,lane){
   ts+=1;qaExpect((await post('gift',{share})).status===410,'late_expiry');
  }
  qaExpect(notices.get(created.code)===1&&invoices.size===1&&pays===1,'duplicate_paid_side_effect');
- return {plan,amount:created.amount,mockInvoices:invoices.size,mockPaid:pays,mockNotices:notices.size,expiryFromReady:plan!=='lifetime',ownerReplacement:plan==='lifetime',privateStorageRoundtrip:true,...iso.stats()};
+ return {plan,amount:created.amount,mockInvoices:invoices.size,mockPaid:pays,mockNotices:notices.size,expiryFromReady:plan!=='lifetime',ownerReplacement:plan==='lifetime',privateStorageRoundtrip:true,testCiphertextBytes:initial.bytes.size,...iso.stats()};
 }
 export default {async fetch(req,e,ctx){
  if(!/^[a-f0-9]{16}$/.test(QA_RUN)||! /^[a-f0-9]{64}$/.test(QA_AUTH_SHA256))return qaJson({ok:false},404);
  const path=new URL(req.url).pathname.split('/');
- if(req.method!=='GET'||path.length!==5||path[1]!=='__qpay_qa_'+QA_RUN||!['run7','run30','runlife'].includes(path[2])||! /^[a-f0-9]{64}$/.test(path[3])||!['run','result','cleanup'].includes(path[4])||!qaEqual(await qaHash(path[3]),QA_AUTH_SHA256))return qaJson({ok:false},404);
+ if(req.method!=='GET'||path.length!==5||path[1]!=='__qpay_qa_'+QA_RUN||!['run7','run30','runlife','runlarge'].includes(path[2])||! /^[a-f0-9]{64}$/.test(path[3])||!['run','result','cleanup'].includes(path[4])||!qaEqual(await qaHash(path[3]),QA_AUTH_SHA256))return qaJson({ok:false},404);
  const lane=path[2],action=path[4];
  try{
   const iso=qaEnv(e,lane);if(!iso)return qaJson({ok:false,error:'staging_bindings_missing'},503);
