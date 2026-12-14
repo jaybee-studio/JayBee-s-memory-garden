@@ -9,3 +9,5 @@ form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('button');
 
 async function fetchShare(share){const r=await fetch(qpayGift? QPAY_PREVIEW_API+'/garden/qpay/gift':'https://jaybee.jakj8334.workers.dev/garden/gift',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({share}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('Бэлэг хараахан бэлэн биш эсвэл холбоос буруу.');const b=await r.arrayBuffer();if(b.byteLength>LIMIT)throw Error('Файл хэт том.');return b}
 if(gm)form.requestSubmit();
+
+if(QPAY_PREVIEW_API)addEventListener('hashchange',()=>{if(/^#qpaygift=/.test(location.hash))location.reload()});

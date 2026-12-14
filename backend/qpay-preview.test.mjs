@@ -41,3 +41,34 @@ test('a Telegram failure does not undo payment or block delivery',async()=>{
  assert.equal((await (await t.post('status',{token})).json()).status,'paid');assert.equal(t.db.prepare('select tg_state from qpay_orders').get().tg_state,3);
  assert.equal((await (await t.post('upload',{token,share,cipher})).json()).ready,true);assert.deepEqual(t.counts(),[1,1]);
 });
+test('encrypted text survives a lost photo draft; available only when paid, then removed',async()=>{
+ const t=rig();const {cipher:recovery,r}=await encrypt();
+ const b=await (await t.post('begin',{...begin,recovery})).json();
+ assert.equal(b.recovery,undefined);
+ assert.equal((await (await t.post('status',{token})).json()).recovery,undefined);
+ assert.equal((await t.post('begin',{...begin,recovery:'not an encrypted envelope'})).status,400);
+ assert.equal((await t.post('status',{token:'c'.repeat(64)})).status,404);
+ t.change({paid:true});
+ const restored=await (await t.post('status',{token})).json();
+ assert.equal(restored.recovery,recovery);
+ assert.deepEqual(await unseal(Uint8Array.from(Buffer.from(restored.recovery,'base64')).buffer,r.code),sample);
+ const updated={...sample,memories:[{imageUrl:'data:image/jpeg;base64,AQ==',title:'Дахин сонгосон зураг'}]};
+ const newSeal=await seal(updated,r.code);
+ const cipher=Buffer.from(await newSeal.bytes.arrayBuffer()).toString('base64');
+ assert.equal(newSeal.code,r.code);
+ t.change({failUpload:true});
+ assert.equal((await t.post('upload',{token,share,cipher:recovery})).status,502);
+ assert.equal((await (await t.post('upload',{token,share,cipher})).json()).ready,true);
+ assert.equal((await t.post('upload',{token,share,cipher:recovery})).status,409);
+ const f=await t.post('gift',{share});assert.deepEqual(await unseal(await f.arrayBuffer(),r.code),updated);
+ assert.equal(t.db.prepare('SELECT recovery_cipher from qpay_orders').get().recovery_cipher,null);
+ assert.deepEqual(t.counts(),[1,1]);
+});
+test('greenlight after late payment, no new invoice and no bank link after expiry',async()=>{
+ const t=rig(),{cipher}=await encrypt();await t.post('begin',{...begin,recovery:cipher});
+ t.change({now:then+86400000});const old=await (await t.post('status',{token})).json();
+ assert.equal(old.status,'expired');assert.equal(old.qr,null);assert.deepEqual(old.urls,[]);
+ assert.equal(t.db.prepare('SELECT recovery_cipher from qpay_orders').get().recovery_cipher,cipher);
+ t.change({paid:true});const paid=await (await t.post('status',{token})).json();assert.equal(paid.status,'paid');assert.equal(paid.recovery,cipher);
+ assert.deepEqual(t.counts(),[1,1]);
+});

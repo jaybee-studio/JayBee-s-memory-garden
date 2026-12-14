@@ -1,8 +1,13 @@
-const prices=[39900,79900,149900], max=4800000;
+const prices=[39900,79900,149900], max=4800000,recoveryLimit=120000;
 const HEX=/^[a-f0-9]{64}$/;
 const magic=new TextEncoder().encode('MGGIFT01');
 const digest=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',typeof v==='string'?new TextEncoder().encode(v):v)),x=>x.toString(16).padStart(2,'0')).join('');
 const match=x=>typeof x==='string'&&HEX.test(x);
+const objectKey=r=>'qpay/'+r.code+'/'+r.payload_hash;
+const envelope=(s,limit)=>{
+ if(typeof s!=='string'||s.length<48||s.length>limit||! /^(?:[A-Za-z0-9+/]+={0,2})$/.test(s))return null;
+ try{const b=Uint8Array.from(atob(s),x=>x.charCodeAt(0));return b.length>=36&&magic.every((v,i)=>v===b[i])?b:null}catch{return null}
+};
 const call=(e,sql,...args)=>e.GARDEN_DB.prepare(sql).bind(...args);
 const find=(e,h)=>call(e,'SELECT * FROM qpay_orders WHERE token_hash=?',h).first();
 const json=(v,s=200,h={})=>Response.json(v,{status:s,headers:{...h,'Cache-Control':'no-store'}});
@@ -10,15 +15,15 @@ const usefulUrls=x=>Array.isArray(x)?x.filter(v=>v&&typeof v.name==='string'&&ty
 export function provider(key,request=fetch){
  const call=async(suffix,opt={})=>{
   if(!key)throw Error('missing Verify secret');
-  const r=await request('https://api.verify.mn/qpay/invoices'+suffix,{...opt,redirect:'error',signal:AbortSignal.timeout(8000),headers:{...opt.headers,Authorization:'Bearer '+key}});
+  const r=await request('https://api.verify.mn/qpay/invoices'+suffix,{...opt,redirect:'manual',headers:{...opt.headers,Authorization:'Bearer '+key}});
   if(!r.ok)throw Error('provider unavailable');return r.json();
  };
  return {create:(code,amount)=>call('',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':code},body:JSON.stringify({amount,description:'Dursamj '+code})}),check:id=>call('/'+encodeURIComponent(id))};
 }
 export function qpayPreview({now=Date.now,getProvider=e=>provider(e.VERIFY_API_KEY),telegram=async(e,r)=>{
  if(!e.BOT_TOKEN||!e.CHAT_ID)throw Error('missing Telegram configuration');
- const response=await fetch('https://api.telegram.org/bot'+e.BOT_TOKEN+'/sendMessage',{method:'POST',redirect:'error',signal:AbortSignal.timeout(7000),headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:e.CHAT_ID,text:'Дурсамжийн цэцэрлэг · QPay төлөгдсөн ✅\nЗахиалга: '+r.code+'\nДүн: '+r.amount+'₮'})});
- const j=await response.json();if(!response.ok||j.ok!==true)throw Error('Telegram rejected');
+ const response=await fetch('https://api.telegram.org/bot'+e.BOT_TOKEN+'/sendMessage',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:e.CHAT_ID,text:'Дурсамжийн цэцэрлэг · QPay төлөгдсөн ✅\nЗахиалга: '+r.code+'\nДүн: '+r.amount+'₮'})});
+ const j=await response.json();if(!response.ok||j.ok!==true||String(j.result?.chat?.id)!==String(e.CHAT_ID))throw Error('Telegram rejected');
 }}={}){
  async function notify(e,row){
   if(!row.paid||row.tg_state!==0)return;
@@ -39,7 +44,7 @@ export function qpayPreview({now=Date.now,getProvider=e=>provider(e.VERIFY_API_K
   }
   return row;
  }
- const show=r=>({ok:true,code:r.code,amount:r.amount,status:r.paid?'paid':r.expires<=now()?'expired':'pending',ready:!!r.ready,expiresAt:r.expires,qr:r.paid||r.expires<=now()?null:r.qr,urls:r.paid||r.expires<=now()?[]:JSON.parse(r.urls||'[]')});
+ const show=(r,includeRecovery=false)=>({ok:true,code:r.code,tier:r.tier,amount:r.amount,status:r.paid?'paid':r.expires<=now()?'expired':'pending',ready:!!r.ready,expiresAt:r.expires,qr:r.paid||r.expires<=now()?null:r.qr,urls:r.paid||r.expires<=now()?[]:JSON.parse(r.urls||'[]'),...(includeRecovery&&r.paid&&!r.ready&&r.recovery_cipher?{recovery:r.recovery_cipher}:{})});
  return {
  async fetch(req,e,ctx={}){
   const p=new URL(req.url).pathname;
@@ -52,24 +57,25 @@ export function qpayPreview({now=Date.now,getProvider=e=>provider(e.VERIFY_API_K
   if(req.method!=='POST'||!/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||''))return reply({ok:false},405);
   if(!req.body)return reply({ok:false},400);
   try{
-   let size=0,parts=[];const lim=p.endsWith('/upload')?6450000:4096;
+   let size=0,parts=[];const lim=p.endsWith('/upload')?6450000:p.endsWith('/begin')?recoveryLimit+2048:4096;
    const reader=req.body.getReader();while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>lim){await reader.cancel();return reply({ok:false},413);}parts.push(value);}
    const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}
    const b=JSON.parse(new TextDecoder().decode(bytes));
    if(p.endsWith('/gift')){
     if(!match(b.share))return reply({ok:false},400);
-    const r=await call(e,'SELECT code FROM qpay_orders WHERE share_hash=? AND paid IS NOT NULL AND ready=1',await digest(b.share)).first();
+    const r=await call(e,'SELECT code,payload_hash FROM qpay_orders WHERE share_hash=? AND paid IS NOT NULL AND ready=1',await digest(b.share)).first();
     if(!r)return reply({ok:false},404);
-    const object=await e.QPAY_GIFTS.get(r.code);
+    const object=(r.payload_hash&&await e.QPAY_GIFTS.get(objectKey(r)))||await e.QPAY_GIFTS.get(r.code);
     return object?new Response(object.body,{headers:{...h,'Cache-Control':'no-store','Content-Type':'application/octet-stream'}}):reply({ok:false},503);
    }
    if(!match(b.token))return reply({ok:false},400);
    const th=await digest(b.token);let row=await find(e,th);
    if(p.endsWith('/begin')){
     if(!match(b.share)||!Number.isInteger(b.tier)||!prices[b.tier]||b.consent!==true)return reply({ok:false},400);
+    if(b.recovery!==undefined&&!envelope(b.recovery,recoveryLimit))return reply({ok:false},400);
     const sh=await digest(b.share);
-    if(!row){await call(e,'INSERT INTO qpay_orders(token_hash,code,share_hash,amount,tier,created) VALUES(?,?,?,?,?,?) ON CONFLICT(token_hash) DO NOTHING',th,'QMG-'+crypto.randomUUID().replaceAll('-',''),sh,prices[b.tier],b.tier,now()).run();row=await find(e,th);}
-    if(row.share_hash!==sh||row.tier!==b.tier)return reply({ok:false},409);
+    if(!row){await call(e,'INSERT INTO qpay_orders(token_hash,code,share_hash,amount,tier,created,recovery_cipher) VALUES(?,?,?,?,?,?,?) ON CONFLICT(token_hash) DO NOTHING',th,'QMG-'+crypto.randomUUID().replaceAll('-',''),sh,prices[b.tier],b.tier,now(),b.recovery??null).run();row=await find(e,th);}
+    if(row.share_hash!==sh||row.tier!==b.tier||(b.recovery!==undefined&&row.recovery_cipher!==b.recovery&&!row.ready))return reply({ok:false},409);
     if(!row.invoice){
      const inv=await getProvider(e).create(row.code,row.amount), exp=Date.parse(inv.expiresAt);
      if(typeof inv.invoiceId!=='string'||! /^[A-Za-z0-9_-]{8,128}$/.test(inv.invoiceId)||inv.amount!==row.amount||!Number.isFinite(exp)||exp<=now()||exp>now()+25*3600000)throw Error('invalid invoice');
@@ -81,17 +87,24 @@ export function qpayPreview({now=Date.now,getProvider=e=>provider(e.VERIFY_API_K
    if(!row?.invoice)return reply({ok:false},404);
    if(p.endsWith('/begin')||p.endsWith('/status')){
     row=await verify(e,row);if(ctx.waitUntil)ctx.waitUntil(notify(e,row));else await notify(e,row);
-    return reply(show(row));
+    return reply(show(row,p.endsWith('/status')));
    }
    if(!p.endsWith('/upload'))return reply({ok:false},404);
    if(!row.paid)return reply({ok:false},403);
-   if(!match(b.share)||row.share_hash!==await digest(b.share)||typeof b.cipher!=='string'||b.cipher.length>6400000)return reply({ok:false},400);
-   const data=Uint8Array.from(atob(b.cipher),x=>x.charCodeAt(0));
-   if(data.length<36||data.length>max||!magic.every((v,i)=>v===data[i]))return reply({ok:false},400);
+   if(!match(b.share)||row.share_hash!==await digest(b.share))return reply({ok:false},400);
+   const data=envelope(b.cipher,6400000);
+   if(!data||data.length>max)return reply({ok:false},400);
    const sha=await digest(data);
-   await call(e,'UPDATE qpay_orders SET payload_hash=? WHERE token_hash=? AND paid IS NOT NULL AND payload_hash IS NULL',sha,th).run();
-   row=await find(e,th);if(row.payload_hash!==sha)return reply({ok:false},409);
-   if(!row.ready){await e.QPAY_GIFTS.put(row.code,data,{httpMetadata:{contentType:'application/octet-stream'}});await call(e,'UPDATE qpay_orders SET ready=1 WHERE token_hash=? AND payload_hash=?',th,sha).run();}
+   if(row.ready)return row.payload_hash===sha?reply(show(row)):reply({ok:false},409);
+   // Put first. A failed or interrupted upload must not lock the customer to a lost draft.
+   const key=objectKey({...row,payload_hash:sha});
+   await e.QPAY_GIFTS.put(key,data,{httpMetadata:{contentType:'application/octet-stream'}});
+   await call(e,'UPDATE qpay_orders SET ready=1,payload_hash=?,recovery_cipher=NULL WHERE token_hash=? AND paid IS NOT NULL AND ready=0',sha,th).run();
+   row=await find(e,th);
+   if(row.payload_hash!==sha){
+    if(e.QPAY_GIFTS.delete)await e.QPAY_GIFTS.delete(key).catch(()=>{});
+    return reply({ok:false},409);
+   }
    return reply(show(await find(e,th)));
   }catch{return reply({ok:false},502);}
  },

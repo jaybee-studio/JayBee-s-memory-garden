@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS qpay_orders (
  paid INTEGER,
  qr TEXT,
  urls TEXT,
+ recovery_cipher TEXT,
  payload_hash TEXT,
  ready INTEGER NOT NULL DEFAULT 0,
  tg_state INTEGER NOT NULL DEFAULT 0

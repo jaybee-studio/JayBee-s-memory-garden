@@ -6,5 +6,5 @@ export const loadDraft=token=>draftTransaction('readonly',token);
 export const saveDraft=(token,v)=>draftTransaction('readwrite',token,v);
 export async function qpayCall(api,route,data){
  const r=await fetch(api+'/garden/qpay/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),referrerPolicy:'no-referrer',credentials:'omit',cache:'no-store'});
- const j=await r.json();if(!r.ok||!j.ok)throw Error('QPay холболт түр тасарлаа. Дахин төлөхгүйгээр төлөвөө шалгана уу.');return j;
+ const j=await r.json();if(!r.ok||!j.ok)throw Object.assign(Error('Холболт түр тасарлаа. Дахин төлөхгүйгээр төлөвөө шалгана уу.'),{status:r.status});return j;
 }
