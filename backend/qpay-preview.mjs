@@ -1,4 +1,4 @@
-import {qpayEmailStatus,stageQpayEmail,qpayEmailJob,validQpayEmail} from './qpay-receipt-email.mjs';
+import {qpayEmailStatus,stageQpayEmail,qpayEmailJob,validQpayEmail,liveQpayReceiptTransports,qpayReceiptAdmissionHealthy} from './qpay-receipt-email.mjs';
 import {issueQpayReceipt,qpayReceiptEnabled,qpayReceiptTransport} from './qpay-ebarimt.mjs';
 import {qpayAdmission} from './qpay-admission.mjs';
 import {qpaySupabaseStore} from './qpay-supabase-store.mjs';
@@ -30,7 +30,7 @@ export function provider(key,request=fetch){
  };
  return {create:(code,amount)=>call('',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':code},body:JSON.stringify({amount,description:'JayBee Studio · '+code})}),check:id=>call('/'+encodeURIComponent(id))};
 }
-export function qpayPreview({now=Date.now,allowLegacyCheckoutWithoutReceiptEmail=false,receiptEmailTransports=null,receiptTransport=qpayReceiptTransport,admit=qpayAdmission,getProvider=e=>provider(e.VERIFY_API_KEY),telegram=async(e,r)=>{
+export function qpayPreview({now=Date.now,allowLegacyCheckoutWithoutReceiptEmail=false,receiptEmailTransports=liveQpayReceiptTransports(),receiptTransport=qpayReceiptTransport,admit=qpayAdmission,getProvider=e=>provider(e.VERIFY_API_KEY),telegram=async(e,r)=>{
  if(!e.BOT_TOKEN||!e.CHAT_ID)throw Error('missing Telegram configuration');
  const response=await fetch('https://api.telegram.org/bot'+e.BOT_TOKEN+'/sendMessage',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:e.CHAT_ID,text:'Дурсамжийн цэцэрлэг · QPay төлөгдсөн ✅\nЗахиалга: '+r.code+'\nДүн: '+r.amount+'₮'})});
  const j=await response.json();if(!response.ok||j.ok!==true||String(j.result?.chat?.id)!==String(e.CHAT_ID))throw Error('Telegram rejected');
@@ -107,7 +107,10 @@ export function qpayPreview({now=Date.now,allowLegacyCheckoutWithoutReceiptEmail
    if(!match(b.token))return reply({ok:false},400);
    const th=await digest(b.token);let row=await find(e,th);
    if(p.endsWith('/receipt')){
-    if(e.QPAY_RECEIPT_EMAIL_PREVIEW==='synthetic_only'&&row&&await call(e,'SELECT 1 AS ok FROM qpay_receipt_email WHERE code=?',row.code).first())return reply({ok:false,reason:'receipt_email_managed'},409);
+    if(e.QPAY_RECEIPT_EMAIL_REQUIRED==='enabled'&&row?.paid){
+      const receipt=await call(e,'SELECT state FROM qpay_receipt_email WHERE code=?',row.code).first();
+      if(receipt)return reply({ok:false,reason:'receipt_email_managed',dispatch:receipt.state},409);
+     }
     return await issueQpayReceipt(e,row,reply,now(),receiptTransport);
    }
    if(p.endsWith('/begin')){
@@ -121,7 +124,7 @@ export function qpayPreview({now=Date.now,allowLegacyCheckoutWithoutReceiptEmail
     if(!row?.invoice&&(b.consent!==true||b.consentVersion!==QPAY_CONSENT_VERSION))return reply({ok:false,reason:'consent_required'},400);
     if(!row?.invoice){
      if(e.QPAY_NEW_SALES!=='enabled')return reply({ok:false,reason:'new_sales_paused'},503);
-     if(!allowLegacyCheckoutWithoutReceiptEmail&&qpayEmailStatus(e,receiptEmailTransports)!=='enabled')return reply({ok:false,reason:'receipt_email_unavailable'},503);
+     if(!allowLegacyCheckoutWithoutReceiptEmail&&(qpayEmailStatus(e,receiptEmailTransports)!=='enabled'||!await qpayReceiptAdmissionHealthy(e,receiptEmailTransports,now())))return reply({ok:false,reason:'receipt_email_unavailable'},503);
      if(!allowLegacyCheckoutWithoutReceiptEmail&&!row&&!validQpayEmail(b))return reply({ok:false,reason:'receipt_email_required'},400);
      const capacity=capacityBytes(e);
      if(capacity==null||capacity<max*(plan==='lifetime'?3:2))return reply({ok:false,reason:row?'capacity_reserved':'capacity_unreserved'},503);
