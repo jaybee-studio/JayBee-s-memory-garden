@@ -1,0 +1,15 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+const here=new URL('./',import.meta.url),root=new URL('../../',here);
+const get=p=>readFileSync(new URL(p,root),'utf8');
+const terms=get('qpay-terms.mjs').replace(/^export /gm,'');
+const store=get('backend/qpay-supabase-store.mjs').replace(/^export /gm,'');
+const source=get('backend/qpay-preview.mjs');
+const start=source.indexOf('export function provider('), body=source.indexOf(' async function notify(e,row)'), end=source.lastIndexOf('export default qpayPreview();');
+if(start<0||body<start||end<body)throw Error('QPay worker layout changed; review QA build extraction');
+const engine=source.slice(0,start).replace(/^import .*;\n/gm,'')+'function qpayPreview({now,getProvider,telegram,admit}){\n'+source.slice(body,end);
+const gifts='const qaGift=(()=>{\n'+get('gift-crypto.mjs').replace(/^export /gm,'')+'\nreturn {seal,unseal};})();\n';
+const schema='const QA_SCHEMA='+JSON.stringify(get('backend/qpay-preview.sql'))+';\n';
+const wrapper=get('backend/hosted-qa/worker-tail.mjs');
+const output='// GENERATED: isolated hosted QPay QA ONLY. Never publish to production.\n'+terms+'\n'+store+'\n'+engine+'\n'+gifts+schema+wrapper;
+if(/api\.verify\.mn|api\.telegram\.org|VERIFY_API_KEY|BOT_TOKEN/.test(output))throw Error('Live provider code found in mock-only QA artifact');
+writeFileSync(new URL('worker.bundle.mjs',here),output);

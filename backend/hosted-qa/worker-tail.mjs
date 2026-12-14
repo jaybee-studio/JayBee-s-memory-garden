@@ -1,0 +1,155 @@
+// Bundle-only source. All provider effects are in-memory/D1 mocks.
+const QA_RUN='REPLACE_WITH_16_LOWERCASE_HEX';
+const QA_AUTH_SHA256='REPLACE_WITH_64_LOWERCASE_SHA256_HEX';
+const QA_ORIGIN='https://isolated-qpay-qa.invalid';
+const qaNoStore={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'};
+const qaJson=(x,code=200)=>Response.json(x,{status:code,headers:qaNoStore});
+const qaHash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),v=>v.toString(16).padStart(2,'0')).join('');
+const qaEqual=(a,b)=>a.length===b.length&&[...a].reduce((n,c,i)=>n|(c.charCodeAt(0)^b.charCodeAt(i)),0)===0;
+const qaKeys=/^qpay\/QMG-[a-f0-9]{32}\/(?:v[1-9][0-9]{0,8}\/)?[a-f0-9]{64}$/;
+const qaHex=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),i=>i.toString(16).padStart(2,'0')).join('');
+function qaBind(db,sql,...args){return db.prepare(sql).bind(...args);}
+const qaExpect=(x,msg)=>{if(!x)throw Error(msg);};
+const qaDay=86400000;
+const qaFile64=async result=>{
+ const bytes=new Uint8Array(await result.bytes.arrayBuffer());
+ let str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ return btoa(str);
+};
+function qaEnv(e,lane){
+ const primary=e.GARDEN_DB||e.PILOT_DB;
+ // Fixed audited identifier; no request data is interpolated except an allowlisted lane.
+ const root='qa_qpay_'+QA_RUN+'_'+lane;
+ const tab=root+'_orders', ledger=root+'_objects', guard=root+'_guard';
+ const keyPrefix='__qa_qpay_'+QA_RUN+'/'+lane+'/';
+ const qs=(sql,...p)=>qaBind(primary,sql,...p);
+ const isolatedDb={prepare(sql){return primary.prepare(sql.replace(/\bqpay_orders\b/g,tab));}};
+ const ready=!!primary&&!!e.SUPABASE_URL&&!!e.SUPABASE_SERVICE_ROLE_KEY;
+ if(!ready)return null;
+ const supOrigin=new URL(e.SUPABASE_URL).origin;
+ const buck='/storage/v1/object/garden-delivery';
+ const qaRequest=async (input,opts)=>{
+  const u=new URL(input);
+  if(u.origin!==supOrigin||u.search||u.hash)throw Error('storage_scope');
+  if(opts.method==='DELETE'){
+   if(u.pathname!==buck)throw Error('delete_scope');
+   const {prefixes}=JSON.parse(opts.body);
+   if(!Array.isArray(prefixes)||prefixes.length!==1||!prefixes[0].endsWith('.mgarden')||!qaKeys.test(prefixes[0].slice(0,-8)))throw Error('delete_key');
+   return fetch(u,{...opts,body:JSON.stringify({prefixes:[keyPrefix+prefixes[0]]})});
+  }
+  if(!['POST','GET'].includes(opts.method)||!u.pathname.startsWith(buck+'/'))throw Error('object_scope');
+  const key=decodeURIComponent(u.pathname.slice(buck.length+1));
+  if(!key.endsWith('.mgarden')||!qaKeys.test(key.slice(0,-8)))throw Error('object_key');
+  u.pathname=buck+'/'+keyPrefix+key;
+  return fetch(u,opts);
+ };
+ const adapter=qpaySupabaseStore({...e,QPAY_GIFT_STORAGE:'supabase'},qaRequest);
+ if(!adapter)return null;
+ let writes=0,deletions=0;
+ const store={
+  async put(key,data,opts){
+   if(!qaKeys.test(key))throw Error('unsafe_put');
+   // Record before writing, including writes whose response is lost.
+   await qs('INSERT OR IGNORE INTO '+ledger+'(id) VALUES(?)',key).run();
+   await adapter.put(key,data,opts);writes++;
+  },
+  async get(key){if(!qaKeys.test(key))return null;return adapter.get(key);},
+  async delete(key){if(!qaKeys.test(key))throw Error('unsafe_delete');await adapter.delete(key);deletions++;}
+ };
+ async function init(cleanupOnly){
+  await qs('CREATE TABLE IF NOT EXISTS '+guard+' (slot INTEGER PRIMARY KEY CHECK(slot=1), busy INTEGER NOT NULL DEFAULT 0,started_at INTEGER)').run();
+  await qs('INSERT OR IGNORE INTO '+guard+'(slot) VALUES (1)').run();
+  const ms=Date.now();const claimed=await qs('UPDATE '+guard+' SET busy=1,started_at=? WHERE slot=1 AND (busy=0 OR (?=1 AND started_at<?))',ms,cleanupOnly?1:0,ms-300000).run();
+  return claimed.meta.changes===1;
+ }
+ async function create(){
+  await qs('CREATE TABLE IF NOT EXISTS '+ledger+' (id TEXT PRIMARY KEY)').run();
+  const stmts=QA_SCHEMA.split(';').map(x=>x.trim()).filter(Boolean);
+  for(const sql of stmts)await isolatedDb.prepare(sql.replace(/\bqpay_capacity_held\b/g,root+'_capacity')).run();
+ }
+ async function drop(){
+  // Exact ledger from this run only. No prefix-list/batch sweep of live bucket.
+  let keys=[];
+  try{({results:keys}=await qs('SELECT id FROM '+ledger).all());}catch(err){if(!String(err).includes('no such table'))throw err}
+  for(const {id} of keys){
+   if(!qaKeys.test(id))throw Error('bad_ledger_key');
+   await adapter.delete(id);
+   if(await adapter.get(id)!==null)throw Error('cleanup_object_still_present');
+  }
+  for(const table of [tab,ledger,guard])await qs('DROP TABLE IF EXISTS '+table).run();
+  const left=await qs('SELECT COUNT(*) AS count FROM sqlite_master WHERE type=\'table\' AND name IN (?,?,?)',tab,ledger,guard).first();
+  qaExpect(left?.count===0,'cleanup_tables_still_present');
+  return keys.length;
+ }
+ return {init,create,drop,store,isolatedDb,stats:()=>({writes,deletions})};
+}
+async function qaRun(iso,lane){
+ let ts=Date.now(),pays=0;const invoices=new Map(), notices=new Map();
+ const mock={create(code,amount){
+  if(!invoices.has(code))invoices.set(code,{amount,time:ts,paid:null,id:'mock_'+code.slice(4)});
+  const a=invoices.get(code);qaExpect(a.amount===amount,'mock_idempotency_collision');
+  return {invoiceId:a.id,amount,expiresAt:new Date(a.time+qaDay).toISOString(),qrImage:'A'.repeat(64),urls:[]};
+ },check(id){const a=[...invoices.values()].find(x=>x.id===id);qaExpect(a,'mock_no_invoice');
+  return {invoiceId:id,amount:a.amount,status:a.paid?'PAID':ts>=a.time+qaDay?'EXPIRED':'OPEN',paidAt:a.paid?new Date(a.paid).toISOString():null};}};
+ const engine=qpayPreview({now:()=>ts,getProvider:()=>mock,telegram:async(_,r)=>{notices.set(r.code,1+(notices.get(r.code)||0));},admit:async()=>true});
+ const cfg={QPAY_ORIGIN:QA_ORIGIN,QPAY_PREVIEW:'enabled',QPAY_CAPACITY_BYTES:'9600000',GARDEN_DB:iso.isolatedDb,QPAY_GIFTS:iso.store};
+ const post=(route,p)=>engine.fetch(new Request(QA_ORIGIN+'/garden/qpay/'+route,{method:'POST',headers:{Origin:QA_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify(p)}),cfg);
+ const token=qaHex(32), share=qaHex(32), role={token,share};
+ const plan=lane==='run7'?'days7':lane==='run30'?'days30':'lifetime';
+ const days=plan==='days7'?7:30;
+ const sample={tier:2,names:'SYNTHETIC QA',letter:'No real customer data',since:'2026-01-01',memories:[{imageUrl:'data:image/jpeg;base64,AA==',title:'test-old'}]};
+ const initial=await qaGift.seal(sample), backup=await qaFile64(initial);
+ const terms={consent:true,consentVersion:QPAY_CONSENT_VERSION};
+ const entry={...role,tier:2,plan,...terms,recovery:backup};
+ const created=await (await post('begin',entry)).json();
+ qaExpect(created.ok&&created.status==='pending'&&created.amount===QPAY_PREMIUM_PLANS[plan].amount,'plan_or_price');
+ const dup=await (await post('begin',entry)).json();
+ qaExpect(dup.ok&&dup.code===created.code&&invoices.size===1,'duplicate_invoice');
+ qaExpect((await post('upload',{...role,cipher:backup})).status===403,'unpaid_upload_was_allowed');
+ qaExpect((await post('gift',{share})).status===404,'unpaid_gift_visible');
+ if(plan==='lifetime'){
+  const out=await post('begin',{...entry,token:qaHex(32),share:qaHex(32)});
+  qaExpect(out.status===503&&invoices.size===1,'capacity_not_held');
+ }
+ invoices.get(created.code).paid=ts;pays++;
+ const settled=await (await post('status',{token})).json();
+ qaExpect(settled.ok&&settled.status==='paid'&&!settled.ready&&settled.recovery===backup,'settlement_or_recovery');
+ qaExpect((await post('gift',{share})).status===404,'unfinished_gift_visible');
+ ts+=2*qaDay;
+ const upload=await (await post('upload',{...role,cipher:backup})).json();
+ qaExpect(upload.ok&&upload.ready,'storage_or_ready');
+ const view=async()=>qaGift.unseal(await (await post('gift',{share})).arrayBuffer(),initial.code);
+ qaExpect((await view()).memories[0].title==='test-old','private_storage_roundtrip');
+ if(plan==='lifetime'){
+  ts+=365*qaDay;
+  const changed=await qaGift.seal({...sample,memories:[{...sample.memories[0],title:'test-new'}]},initial.code);
+  const replace={...role,revision:0,cipher:await qaFile64(changed),...terms};
+  qaExpect((await post('replace',{...replace,token:share})).status===404,'recipient_can_edit');
+  const updated=await (await post('replace',replace)).json();
+  qaExpect(updated.ok&&updated.revision===1&&!updated.retirementPending&&updated.giftExpiresAt===null,'swap_or_retire');
+  qaExpect((await view()).memories[0].title==='test-new','same_link_replacement');
+  const again=await (await post('replace',replace)).json();qaExpect(again.ok&&again.revision===1,'duplicate_replacement');
+ }else{
+  const readyNow=ts;
+  qaExpect(upload.giftExpiresAt===readyNow+days*qaDay,'wrong_expiry_anchor');
+  ts=upload.giftExpiresAt-1;qaExpect((await post('gift',{share})).status===200,'early_expiry');
+  ts+=1;qaExpect((await post('gift',{share})).status===410,'late_expiry');
+ }
+ qaExpect(notices.get(created.code)===1&&invoices.size===1&&pays===1,'duplicate_paid_side_effect');
+ return {plan,amount:created.amount,mockInvoices:invoices.size,mockPaid:pays,mockNotices:notices.size,expiryFromReady:plan!=='lifetime',ownerReplacement:plan==='lifetime',privateStorageRoundtrip:true,...iso.stats()};
+}
+export default {async fetch(req,e){
+ if(!/^[a-f0-9]{16}$/.test(QA_RUN)||! /^[a-f0-9]{64}$/.test(QA_AUTH_SHA256))return qaJson({ok:false},404);
+ const path=new URL(req.url).pathname.split('/');
+ if(req.method!=='GET'||path.length!==5||path[1]!=='__qpay_qa_'+QA_RUN||!['run7','run30','runlife'].includes(path[2])||! /^[a-f0-9]{64}$/.test(path[3])||!['run','cleanup'].includes(path[4])||!qaEqual(await qaHash(path[3]),QA_AUTH_SHA256))return qaJson({ok:false},404);
+ let iso,result,error,cleanup;const lane=path[2];
+ try{
+  iso=qaEnv(e,lane);if(!iso)return qaJson({ok:false,error:'staging_bindings_missing'},503);
+  const owns=await iso.init(path[4]==='cleanup');
+  if(!owns)return qaJson({ok:false,error:'run_busy_or_previous_failed'},409);
+  if(path[4]==='cleanup')return qaJson({ok:true,orphanKeysProcessed:await iso.drop(),cleanupVerified:true});
+  try{await iso.create();result=await qaRun(iso,lane);}catch(err){const message=String(err?.message);error=/^[a-z_]{3,60}$/.test(message)?message:'hosted_check_failed';}
+  try{cleanup={ok:true,orphanKeysProcessed:await iso.drop()};}catch{cleanup={ok:false,useCleanupRoute:true};}
+ }catch{return qaJson({ok:false,error:'hosted_staging_error'},502);}
+ return qaJson({ok:!error&&cleanup?.ok===true,result,error,cleanup},!error&&cleanup?.ok?200:502);
+}};
