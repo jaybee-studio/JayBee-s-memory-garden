@@ -18,3 +18,10 @@ Before any real payment: enforce authenticated pilot access and server-side invo
 - Still required before release: hosted private staging with the actual D1/R2 bindings; merchant rate limits, invoice lifecycle and reconciliation of a lost checkout link; phone-browser payment handoff; and approval to enable this on the public site. Never use real customer data, generate a real invoice or send a real Telegram message during staging.
 
 Run `node --test backend/*.test.mjs`. For the isolated mobile browser harness, install Playwright and its Chromium, then from the repository root run `node backend/browser/qpay-recovery.mjs` (or pass `CHROMIUM_EXECUTABLE`). It exercises the actual checkout and recipient views against synthetic banking, SQLite and an in-memory object store. All off-origin browser requests are blocked.
+
+### Existing private Supabase storage (no new storage subscription)
+This optional adapter uses the same private `garden-delivery` bucket as the existing site, but only the content-addressed `qpay/` prefix. In controlled staging explicitly set `QPAY_GIFT_STORAGE=supabase` and use the existing server-only `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` bindings. Otherwise the preview still uses its explicit R2 binding. No client secret, billing setting, public switch, existing checkout or storage policy is changed.
+
+A nondelivered Cloudflare Quick Edit preview verified the actual D1 + Supabase storage protocol: separate calls wrote and read back a 4,500,036-byte encrypted synthetic object, verified its SHA-256 and AES-GCM decryption, and removed the object plus the isolated database table. This check did not run the complete hosted QPay checkout against Supabase, create a real invoice, record a real new payment or notify Telegram.
+
+Before the public switch, measure remaining capacity and set a pre-invoice sales cutoff that protects already-paid orders. The storage cap is separate from revenue. Do not upgrade the account, accept payment for a gift with no storage capacity, shorten paid delivery access or delete customer files without agreement. Existing two-hour settings remain unchanged.

@@ -1,3 +1,4 @@
+import {qpaySupabaseStore} from './qpay-supabase-store.mjs';
 const prices=[39900,79900,149900], max=4800000,recoveryLimit=120000;
 const HEX=/^[a-f0-9]{64}$/;
 const magic=new TextEncoder().encode('MGGIFT01');
@@ -51,7 +52,9 @@ export function qpayPreview({now=Date.now,getProvider=e=>provider(e.VERIFY_API_K
   if(!p.startsWith('/garden/qpay/'))return null;
   const o=req.headers.get('Origin'),h={'Access-Control-Allow-Origin':o&&o===e.QPAY_ORIGIN?o:'null','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Vary':'Origin'};
   const reply=(v,s)=>json(v,s,h);
-  if(e.QPAY_PREVIEW!=='enabled'||!e.QPAY_ORIGIN||!e.GARDEN_DB||!e.QPAY_GIFTS)return reply({ok:false},404);
+  if(e.QPAY_PREVIEW!=='enabled'||!e.QPAY_ORIGIN||!e.GARDEN_DB)return reply({ok:false},404);
+  const store=e.QPAY_GIFT_STORAGE==='supabase'?qpaySupabaseStore(e):e.QPAY_GIFTS;
+  if(!store)return reply({ok:false},404);
   if(o!==e.QPAY_ORIGIN)return reply({ok:false},403);
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:h});
   if(req.method!=='POST'||!/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||''))return reply({ok:false},405);
@@ -65,7 +68,7 @@ export function qpayPreview({now=Date.now,getProvider=e=>provider(e.VERIFY_API_K
     if(!match(b.share))return reply({ok:false},400);
     const r=await call(e,'SELECT code,payload_hash FROM qpay_orders WHERE share_hash=? AND paid IS NOT NULL AND ready=1',await digest(b.share)).first();
     if(!r)return reply({ok:false},404);
-    const object=(r.payload_hash&&await e.QPAY_GIFTS.get(objectKey(r)))||await e.QPAY_GIFTS.get(r.code);
+    const object=(r.payload_hash&&await store.get(objectKey(r)))||await store.get(r.code);
     return object?new Response(object.body,{headers:{...h,'Cache-Control':'no-store','Content-Type':'application/octet-stream'}}):reply({ok:false},503);
    }
    if(!match(b.token))return reply({ok:false},400);
@@ -98,11 +101,11 @@ export function qpayPreview({now=Date.now,getProvider=e=>provider(e.VERIFY_API_K
    if(row.ready)return row.payload_hash===sha?reply(show(row)):reply({ok:false},409);
    // Put first. A failed or interrupted upload must not lock the customer to a lost draft.
    const key=objectKey({...row,payload_hash:sha});
-   await e.QPAY_GIFTS.put(key,data,{httpMetadata:{contentType:'application/octet-stream'}});
+   await store.put(key,data,{httpMetadata:{contentType:'application/octet-stream'}});
    await call(e,'UPDATE qpay_orders SET ready=1,payload_hash=?,recovery_cipher=NULL WHERE token_hash=? AND paid IS NOT NULL AND ready=0',sha,th).run();
    row=await find(e,th);
    if(row.payload_hash!==sha){
-    if(e.QPAY_GIFTS.delete)await e.QPAY_GIFTS.delete(key).catch(()=>{});
+    if(store.delete)await store.delete(key).catch(()=>{});
     return reply({ok:false},409);
    }
    return reply(show(await find(e,th)));
