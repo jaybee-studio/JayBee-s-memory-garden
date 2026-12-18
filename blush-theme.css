@@ -1,0 +1,65 @@
+/* Blush theme: light rose palette for the home page. Remove the <link> in index.html to revert. */
+:root{--bl-bg:#fdf3f0;--bl-ink:#4b1233;--bl-muted:#7d5a6b;--bl-card:#ffffffd9;--bl-line:#f0cfd3;--bl-rose:#d63c76;--bl-coral:#ff7a5c;--bl-soft:#fde4e4;--bl-grad:linear-gradient(120deg,#d63c76,#ff7a5c);
+ --night:#fdf3f0;--forest:#fff;--cream:#4b1233;--gold:#d63c76;--muted:#7d5a6b;--line:#f0cfd3;--glass:#ffffffd9;color:var(--bl-ink);background:var(--bl-bg)}
+html,body{background:var(--bl-bg)!important;color:var(--bl-ink)}
+.scene{background:radial-gradient(ellipse at 85% 0,#ffd9d6 0,transparent 45%),radial-gradient(ellipse at 0 40%,#fde0e8 0,transparent 42%),linear-gradient(180deg,#fff7f4,#fdecea 60%,#fbe3e3)!important}
+.scene:before,.scene .stars,.scene .moon,.scene .haze,.scene .firefly,.scene .moonorb{display:none!important}
+.top{background:transparent}.brand{color:var(--bl-ink);font-family:'Playfair Display',serif}
+.pill{background:var(--bl-soft);color:var(--bl-rose);border-color:var(--bl-line);font-weight:700}
+.btn{background:#fff;color:var(--bl-rose);border:1.5px solid #f4b7c6;box-shadow:0 6px 18px #d63c7614;border-radius:999px;padding:13px 22px}
+.btn:hover{background:#fff1f3;transform:translateY(-2px)}
+.btn.primary,#authBtn{background:var(--bl-grad)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 10px 26px #d63c7650}
+.top .btn{padding:10px 18px}
+.eyebrow{color:var(--bl-rose)!important;font-weight:700;letter-spacing:.16em}
+h1{color:var(--bl-ink);text-shadow:none;font-family:'Playfair Display',serif}
+h1 em{color:var(--bl-rose);font-style:normal;background:linear-gradient(120deg,#c42a68,#ff7a5c);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;position:relative}
+h2,h3{color:var(--bl-ink)}
+.sub,.sectionhead p{color:var(--bl-muted)!important}
+.hero{text-align:left}.brandHero{background:radial-gradient(ellipse at 20% 0,#ffffffcc,transparent 60%)}
+.heroTrust{display:flex;gap:10px;flex-wrap:wrap}.heroTrust span{background:#fff;border:1px solid var(--bl-line);color:var(--bl-ink);border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:600;box-shadow:0 4px 14px #d63c7612}
+.heroArtwork{border:6px solid #fff!important;box-shadow:0 24px 60px #d63c7633!important;border-radius:180px 180px 28px 28px!important}
+.heroArt figcaption,.heroArt small,.heroArt p{color:var(--bl-muted)!important}
+#newyearSeason{background:linear-gradient(120deg,#d63c76,#ff7a5c)!important;border:0!important;color:#fff!important;border-radius:28px!important;box-shadow:0 18px 44px #d63c7633;text-align:left!important}
+#newyearSeason h2,#newyearSeason p,#newyearSeason .eyebrow{color:#fff!important}
+#newyearSeason .btn{background:#fff!important;color:var(--bl-rose)!important}
+.sectionhead h2{font-family:'Playfair Display',serif;color:var(--bl-ink)}
+.giftJump a{background:#fff;border:1px solid var(--bl-line)!important;color:var(--bl-rose)!important;font-weight:600}
+.packageCard{background:var(--bl-card)!important;border:1px solid var(--bl-line)!important;border-radius:24px!important;box-shadow:0 14px 36px #d63c7614;color:var(--bl-ink)}
+.packageCard:first-child{background:linear-gradient(160deg,#fff,#ffeceb)!important;border:2px solid #f0a0b8!important;box-shadow:0 18px 44px #d63c7626}
+.packageCard *{color:inherit}.packageCard h3,.packageCard strong,.packageCard b{color:var(--bl-ink)}
+.packageCard [class*=price],.packageCard .price{color:var(--bl-rose)!important}
+.packageCard li,.packageCard p{color:var(--bl-muted)}
+.packageCard .btn{color:var(--bl-rose)}
+.packageCard .btn.primary,.packageCard button[aria-label$="захиалах"],.packageCard a[aria-label$="захиалах"]{background:var(--bl-grad)!important;color:#fff!important}
+.packagePreview,.brandSteps article,.stepsGrid>*{background:#ffffffcc!important;border:1px solid var(--bl-line)!important;color:var(--bl-ink)!important;border-radius:22px;box-shadow:0 10px 30px #d63c760f}
+.packagePreview p,.packagePreview li,.stepsGrid p{color:var(--bl-muted)!important}
+.packagePreview h2,.packagePreview h3,.stepsGrid h3{color:var(--bl-ink)!important}
+.stepsGrid>*{border-top:3px solid var(--bl-rose)!important}.stepsGrid i,.stepsGrid em,.stepsGrid span{color:var(--bl-rose)!important}
+.garden-start-clock{background:#fff!important;color:var(--bl-ink)!important;border-color:var(--bl-line)!important}
+.letter-box,.template-note,.locknote,.notice{background:#fff!important;border:1px solid var(--bl-line)!important;color:var(--bl-ink)!important;border-radius:24px}
+.letter-box *{color:inherit}
+details,summary{color:var(--bl-ink)}
+.gardenDetails{background:#fff;border:1px solid var(--bl-line)!important;color:var(--bl-ink)}
+.garden{border-color:var(--bl-line)!important;box-shadow:0 20px 60px #d63c7622}
+footer{color:var(--bl-muted)!important}footer b{color:var(--bl-rose)}footer a{color:var(--bl-rose)!important}
+.panel{background:#fffaf8!important;color:var(--bl-ink)!important}
+dialog#mgOrder{background:#fffaf8;color:var(--bl-ink)}
+@media(max-width:680px){.hero{text-align:center}.heroTrust{justify-content:center}.actions{justify-content:center}.btn{padding:12px 18px}}
+/* contrast fixes */
+main h1,.brandHero h1,.heroCopy h1{color:var(--bl-ink)!important;-webkit-text-fill-color:var(--bl-ink)}
+main h1 em,.heroCopy h1 em{-webkit-text-fill-color:transparent!important}
+.brandHero .btn.primary,#demoEnter,.heroCopy .btn.primary{background:var(--bl-grad)!important;color:#fff!important;border:0!important}
+.packageCard .btn,.packageCard button,.packageCard a.btn{background:#fff!important;color:var(--bl-rose)!important;border:1.5px solid #f4b7c6!important}
+.packageCard .btn.primary,.packageCard button[aria-label$="захиалах"],.packageCard a[aria-label$="захиалах"],.packageCard .btn:last-child{background:var(--bl-grad)!important;color:#fff!important;border:0!important}
+.packageCard *[class*=price],.packageCard h3+*,.packageCard .p,.packageCard b:first-of-type{color:var(--bl-rose)}
+.packageCard>*:nth-child(3),.packageCard>*:nth-child(2){color:inherit}
+.packageCard [style*="color"]{color:var(--bl-rose)!important}
+details>summary,.gardenDetails summary,.gardenDetails *{color:var(--bl-ink)!important}
+details summary:before,summary:before{color:var(--bl-rose)!important}
+.letter-box,.letter-box *{color:var(--bl-ink)!important}.letter-box .btn{color:#fff!important}
+.letter-box+p,.section+p,.notice{color:var(--bl-muted)!important}
+.packageCard:first-child *{--gold:#d63c76}
+.packageCard:first-child [class]:not(.btn):not(.eyebrow),.packageCard:first-child strong{color:inherit}
+.packageCard:first-child h3+*{color:var(--bl-rose)!important}
+.letter-box .btn,.letter-box button{background:var(--bl-grad)!important;color:#fff!important}
+.heroArt *{color:var(--bl-muted)!important}
