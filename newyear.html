@@ -81,12 +81,154 @@ main{max-width:1160px;gap:48px;grid-template-columns:minmax(0,1fr) minmax(300px,
 @keyframes silk-reveal{0%{opacity:0;transform:translateY(0) rotate(-8deg)}100%{opacity:1;transform:translateY(-75%) rotate(0)}}
 @keyframes starlight-reveal{0%{opacity:0;transform:translateY(0) scale(.6);box-shadow:0 0 60px var(--theme-gold)}100%{opacity:1;transform:translateY(-75%) scale(1);box-shadow:0 10px 25px #0006}}
 @keyframes warm-reveal{0%{opacity:0;transform:translateY(0);filter:brightness(.7)}100%{opacity:1;transform:translateY(-75%);filter:brightness(1)}}
-</style><style>.cover[data-theme="0"]{background-image:linear-gradient(180deg,#23061233,#23061288),var(--editorial-art)!important}.cover[data-theme="0"] .giftbox .boxbody{box-shadow:inset 0 0 24px #230612,inset 0 1px 2px #ffe2ab55}.cover .eyebrow{font-size:clamp(9px,2.9cqw,11px);letter-spacing:.12em}.cover small{text-wrap:balance}</style></head><body><header><a class="back" href="/">← Дурсамжийн цэцэрлэг</a><span class="eyebrow">✦ NEW YEAR 2027</span></header><main><section class="editor"><div class="eyebrow">БАЯРЫН ОНЦГОЙ ЦУГЛУУЛГА · 2027</div><h1>Шинэ оны нандин мэндчилгээ.</h1><p>Хайртай хүндээ баярын шидэт мэндчилгээ бүтээж, нэг холбоосоор илгээгээрэй.</p><div class="panel"><strong>Мэндчилгээгээ бүтээх</strong><label for="to">Хүлээн авагчийн нэр</label><input id="to" maxlength="40" value="Хайрт минь"><label for="from">Илгээгчийн нэр</label><input id="from" maxlength="40" value="Чиний хайр"><label for="message">Мэндчилгээ</label><textarea id="message" maxlength="240">Ирэх он бидэнд илүү олон инээмсэглэл, аз жаргал, хамтдаа бүтээх нандин мөчүүдийг авчрах болтугай. Шинэ оны мэнд!</textarea><label>Шидэт ертөнцөө сонго</label><div class="choices" id="themes"></div><label for="photo">Дурсамжийн зураг (сонголтоор, энэ төхөөрөмжид)</label><input type="file" id="photo" accept="image/jpeg,image/png,image/webp"><p class="notice">Зураг нь цасан бөмбөлөг болон Story экспортод орно. Туршилтын холбоос зөвхөн мэндчилгээний текст, загвар, ая дамжуулна.</p><label for="song">Баярын ая</label><select id="song"><option value="bells">Jingle Bells · баярын хонх</option><option value="wish">We Wish You a Merry Christmas</option><option value="auld">Auld Lang Syne · шинэ оны сонгодог</option><option value="lofi">Winter Glow · өөрийн lo-fi ая</option><option value="none">Аягүй</option></select><p class="notice">Ая нь шинээр синтезлэсэн хувилбарууд. Орчин үеийн лицензтэй тренд дууг энд хуулж ашиглаагүй.</p><div class="actions"><button type="button" id="previewBtn" class="primary">Бэлэг нээж үзэх ♡</button><button type="button" id="copyLink">Мэндчилгээний холбоос хуулах</button></div><p class="notice">Үнэгүй туршилт · төлбөр авахгүй. Холбоосыг мэддэг хүн мэндчилгээг уншина; нууц мэдээлэл бүү оруулаарай.</p></div></section><section class="preview"><div class="card"><canvas id="art" width="1080" height="1920" aria-label="Шинэ жилийн хөдөлгөөнт мэндчилгээ"></canvas><div class="cover" id="cover" hidden><span class="eyebrow">ЧАМД ЗОРИУЛСАН · 2027</span><h2 id="coverName"></h2><p>Чамд зориулсан шидэт бэлэг</p><button class="giftbox" id="seal" aria-label="Дугтуй нээх"><span class="boxbody"></span><span class="letter-peek">Чамд зориуллаа ♡</span><span class="boxlid"></span><span class="ribbon"></span><span class="bow"></span></button><small>Алтан тамган дээр дарж нээгээрэй</small></div></div><div id="chapterControls" class="chapter" hidden><span id="chapterLabel"></span><button id="next">Үргэлжлүүлэх →</button></div><div class="actions"><button id="play">♫ Ая тоглуулах</button><button id="share" class="primary">Хуваалцах ↗</button><button id="save">Story зураг хадгалах</button><button id="video">Full HD видео хадгалах · 18 сек</button><button id="videoCancel" hidden>Цуцлах</button><progress id="videoProgress" max="100" value="0" hidden aria-label="Видео бэлтгэлийн явц"></progress></div><div id="live" role="status" aria-live="polite"></div><small class="notice">Instagram / Facebook Story · 9:16 · 1080 × 1920</small></section></main><script>
+</style><style>.cover[data-theme="0"]{background-image:linear-gradient(180deg,#23061233,#23061288),var(--editorial-art)!important}.cover[data-theme="0"] .giftbox .boxbody{box-shadow:inset 0 0 24px #230612,inset 0 1px 2px #ffe2ab55}.cover .eyebrow{font-size:clamp(9px,2.9cqw,11px);letter-spacing:.12em}.cover small{text-wrap:balance}</style>
+<style>
+/* ===== Шинэ жилийн засвар v2: алхамт редактор, загварын эгнээ, аяны сонголт ===== */
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;opacity:0}
+.editor .lead{max-width:46ch;font-size:17px;margin:0 0 22px}
+.panel.steps{padding:4px 22px 22px;display:flex;flex-direction:column;border-radius:14px}
+.step{padding:20px 0 22px;border-bottom:1px solid #c4a16b33;min-width:0}
+.step h2{font:400 23px Georgia,serif;letter-spacing:-.01em;margin:0 0 14px;display:flex;align-items:center;gap:12px;color:#fbe9c8}
+.step h2 .n{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid #d5b679;color:#e8c784;font:600 13px system-ui,sans-serif;display:grid;place-items:center}
+.step h2 em{font:400 12px system-ui,sans-serif;color:#cbb594;margin-left:auto;font-style:normal;letter-spacing:.04em}
+.step label{margin:14px 0 6px}
+.step .two label{margin-top:0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.count{float:right;color:#cbb594;font-size:12px}
+textarea{resize:vertical;line-height:1.5}
+.rail-wrap{display:flex;align-items:center;gap:8px}
+#themes.choices{display:flex;flex:1;min-width:0;max-height:none;overflow-x:auto;overflow-y:hidden;gap:10px;padding:6px 4px 12px;scroll-snap-type:x mandatory;scroll-padding:4px;scrollbar-width:thin}
+#themes.choices button{flex:0 0 116px;scroll-snap-align:start}
+.rail-btn{flex:none;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;font-size:22px;line-height:1;display:grid;place-items:center}
+.theme-now{margin:0;font-size:13px}
+.theme-now b{color:#f6d49a;font-weight:600}
+.theme-now span{color:#dac9ab}
+.photo-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.filebtn{display:inline-flex;align-items:center;gap:8px;margin:0!important;padding:11px 16px;border:1px dashed #cbb17b;border-radius:12px;color:#fff1d6;background:#2a1b24;cursor:pointer;min-height:44px;font-size:14px;transition:background .15s}
+.filebtn:hover{background:#3a2530}
+.sr:focus-visible+.filebtn{outline:3px solid #f5d4a2;outline-offset:3px}
+.photo-row .notice{margin:0;flex:1;min-width:120px;overflow-wrap:anywhere}
+.songs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.song{position:relative;display:flex;align-items:stretch;border:1px solid #755f55;border-radius:10px;background:#18151b;min-width:0;transition:border-color .15s,background .15s}
+.song label{flex:1;min-width:0;margin:0;padding:11px 8px 11px 12px;display:flex;flex-direction:column;gap:3px;cursor:pointer;color:#fff2df}
+.s-name{font-weight:650;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+.s-sub{font-size:12px;color:#d8c8b9;overflow-wrap:anywhere}
+.s-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.s-tags i{font-style:normal;font-size:10.5px;padding:2px 7px;border-radius:99px;background:#ffffff14;color:#e8d9ba}
+.s-tags .sug-tag{background:#d5b67933;color:#ffe3af}
+.song.on{border-color:#e5c58c;background:#392831;box-shadow:0 0 0 1px #e5c58c}
+.song:focus-within{outline:3px solid #f5d4a2;outline-offset:2px}
+.sp-play{flex:none;align-self:center;margin-right:10px;width:40px;height:40px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;border-color:#cbb17b}
+.sp-play svg{width:18px;height:18px;fill:currentColor}
+.sp-play .ic-pause,.song.playing .ic-play{display:none}
+.song.playing .ic-pause{display:block}
+.song.playing .sp-play{background:linear-gradient(125deg,#d5b679,#94703b);color:#17140f}
+.eq{position:absolute;right:60px;top:13px;display:none;gap:2px;align-items:flex-end;height:12px}
+.song.playing .eq{display:flex}
+.eq i{width:3px;height:4px;border-radius:1px;background:#e8c784;animation:eq .9s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:.2s}
+.eq i:nth-child(3){animation-delay:.4s}
+@keyframes eq{0%,100%{height:3px}50%{height:12px}}
+.song.none{grid-column:1/-1}
+.song.none label{padding-right:12px}
+.song-tools{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.vol{display:flex;align-items:center;gap:10px;margin:0!important;flex:1;min-width:210px;font-size:13px}
+.vol input[type=range]{background:none;border:0;padding:0;min-height:0;accent-color:#d5b679;flex:1}
+.step .notice{margin:12px 0 0}
+.main-actions{margin-top:20px;justify-content:stretch}
+.main-actions button{flex:1 1 200px}
+.preview .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(100%,356px)}
+.preview .actions #share,.preview .actions #video,.preview .actions progress{grid-column:1/-1}
+.preview .actions button{width:100%}
+.preview .actions progress{width:100%}
+.preview #chapterControls{width:min(100%,356px)}
+@media(max-width:740px){.rail-btn{display:none}.panel.steps{padding:2px 16px 18px}}
+@media(max-width:560px){.songs,.two{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><header><a class="back" href="/">← Дурсамжийн цэцэрлэг</a><span class="eyebrow">✦ NEW YEAR 2027</span></header><main>
+<section class="editor">
+<div class="eyebrow">БАЯРЫН ОНЦГОЙ ЦУГЛУУЛГА · 2027</div>
+<h1>Шинэ оны нандин мэндчилгээ.</h1>
+<p class="lead">Хайртай хүндээ баярын шидэт мэндчилгээ бүтээж, нэг холбоосоор илгээгээрэй.</p>
+<div class="panel steps">
+<section class="step" aria-labelledby="s1h">
+<h2 id="s1h"><span class="n">1</span>Мэндчилгээний үг</h2>
+<div class="two">
+<div><label for="to">Хэнд</label><input id="to" maxlength="40" value="Хайрт минь"></div>
+<div><label for="from">Хэнээс</label><input id="from" maxlength="40" value="Чиний хайр"></div>
+</div>
+<label for="message">Мэндчилгээ <span class="count"><span id="msgCount">0</span> / 240</span></label>
+<textarea id="message" maxlength="240" rows="4">Ирэх он бидэнд илүү олон инээмсэглэл, аз жаргал, хамтдаа бүтээх нандин мөчүүдийг авчрах болтугай. Шинэ оны мэнд!</textarea>
+</section>
+<section class="step" aria-labelledby="s2h">
+<h2 id="s2h"><span class="n">2</span>Шидэт ертөнцөө сонго</h2>
+<div class="rail-wrap">
+<button type="button" class="rail-btn" id="railPrev" aria-label="Өмнөх загварууд">‹</button>
+<div class="choices" id="themes"></div>
+<button type="button" class="rail-btn" id="railNext" aria-label="Дараагийн загварууд">›</button>
+</div>
+<p class="theme-now"><b id="themeName"></b> <span id="themeDesc"></span></p>
+</section>
+<section class="step" aria-labelledby="s3h">
+<h2 id="s3h"><span class="n">3</span>Дурсамжийн зураг <em>заавал биш</em></h2>
+<div class="photo-row">
+<input type="file" id="photo" class="sr" accept="image/jpeg,image/png,image/webp">
+<label class="filebtn" for="photo">＋ Зураг сонгох</label>
+<span class="notice" id="photoName">Зураг сонгоогүй</span>
+<button type="button" id="photoClear" hidden>Арилгах</button>
+</div>
+<p class="notice">Зураг нь цасан бөмбөлөг болон Story экспортод орно. Зураг энэ төхөөрөмж дээр л үлдэнэ, холбоосоор дамжихгүй.</p>
+</section>
+<section class="step" aria-labelledby="s4h">
+<h2 id="s4h"><span class="n">4</span>Баярын ая</h2>
+<div class="songs" id="songs" role="radiogroup" aria-label="Баярын ая"></div>
+<select id="song" hidden>
+<option value="bells">Jingle Bells</option><option value="wish">We Wish You a Merry Christmas</option><option value="auld">Auld Lang Syne</option><option value="lofi">Winter Glow</option><option value="none">Аягүй</option><option value="silent">Silent Night</option><option value="greensleeves">Greensleeves</option><option value="canon">Canon in D</option><option value="musicbox">Music Box</option><option value="aurora">Aurora</option><option value="garden">Дурсамжийн цэцэрлэг</option><option value="mine">Миний дуу</option>
+</select>
+<div class="song-tools">
+<label class="vol" for="vol">Дууны хэмжээ <input type="range" id="vol" min="0" max="100" value="80"></label>
+<input type="file" id="audioFile" class="sr" accept="audio/*">
+<label class="filebtn small" for="audioFile">♪ Өөрийн дуу оруулах</label>
+</div>
+<p class="notice" id="songNote"></p>
+</section>
+<div class="actions main-actions">
+<button type="button" id="previewBtn" class="primary">Бэлэг нээж үзэх ♡</button>
+<button type="button" id="copyLink">Холбоос хуулах</button>
+</div>
+<p class="notice">Үнэгүй туршилт · төлбөр авахгүй. Холбоосыг мэддэг хүн мэндчилгээг уншина; нууц мэдээлэл бүү оруулаарай.</p>
+</div>
+</section>
+<section class="preview">
+<div class="card">
+<canvas id="art" width="1080" height="1920" aria-label="Шинэ жилийн хөдөлгөөнт мэндчилгээ"></canvas>
+<div class="cover" id="cover" hidden>
+<span class="eyebrow">ЧАМД ЗОРИУЛСАН · 2027</span>
+<h2 id="coverName"></h2>
+<p>Чамд зориулсан шидэт бэлэг</p>
+<button class="giftbox" id="seal" aria-label="Дугтуй нээх"><span class="boxbody"></span><span class="letter-peek">Чамд зориуллаа ♡</span><span class="boxlid"></span><span class="ribbon"></span><span class="bow"></span></button>
+<small>Алтан тамган дээр дарж нээгээрэй</small>
+</div>
+</div>
+<div id="chapterControls" class="chapter" hidden><span id="chapterLabel"></span><button id="next">Үргэлжлүүлэх →</button></div>
+<div class="actions">
+<button id="share" class="primary">Хуваалцах ↗</button>
+<button id="play">♫ Ая тоглуулах</button>
+<button id="save">Story зураг хадгалах</button>
+<button id="video">Full HD видео хадгалах · 18 сек</button>
+<button id="videoCancel" hidden>Цуцлах</button>
+<progress id="videoProgress" max="100" value="0" hidden aria-label="Видео бэлтгэлийн явц"></progress>
+</div>
+<div id="live" role="status" aria-live="polite"></div>
+<small class="notice">Instagram / Facebook Story · 9:16 · 1080 × 1920</small>
+</section>
+</main><script>
 'use strict';
 const $=id=>document.getElementById(id),c=$('art'),ctx=c.getContext('2d'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const skins=[{"name":"Royal Christmas","bg":"#240d19","top":"#714047","ink":"#fff0d1","gold":"#e4bd75","berry":"#7c263c","desc":"Хааны баярын ордон"},{"name":"Frozen Magic","bg":"#0c203c","top":"#426f92","ink":"#f4f6ff","gold":"#b9e6ff","berry":"#477bbb","desc":"Мөсөн шилтгээн"},{"name":"Romantic Snow","bg":"#482439","top":"#a56c81","ink":"#fff5e8","gold":"#f7cbb0","berry":"#b45b79","desc":"Сарнайн цасан ой"},{"name":"Cozy Christmas","bg":"#1c1713","top":"#71442f","ink":"#fff0d1","gold":"#e9b677","berry":"#a9382e","desc":"Дулаахан зуслан"},{"name":"Midnight Luxury","bg":"#080d1b","top":"#26314c","ink":"#fff6de","gold":"#f3d38c","berry":"#79624a","desc":"Хотын шөнийн салют"},{"name":"Christmas Fantasy","bg":"#26334c","top":"#729ea9","ink":"#fff4e2","gold":"#ffe3af","berry":"#d76d7e","desc":"Үлгэрийн тосгон"},{"name":"Emerald Noël","bg":"#092920","top":"#28604b","ink":"#fff5dc","gold":"#e9ca8c","berry":"#983249","desc":"Алтан гацуурын танхим"},{"name":"Champagne Pearl","bg":"#4d3730","top":"#a58b76","ink":"#fff8ee","gold":"#f7dfae","berry":"#b58484","desc":"Сувдан чимэглэл"},{"name":"Winter Aurora","bg":"#072426","top":"#295d6c","ink":"#eefaff","gold":"#a4efda","berry":"#597cb1","desc":"Туйлын туяа"},{"name":"Candy Wonderland","bg":"#541c39","top":"#a94f70","ink":"#fff2e9","gold":"#ffc8cb","berry":"#c64765","desc":"Чихрийн ойн үлгэр"},{"name":"Vintage Postcard","bg":"#3c2621","top":"#876550","ink":"#fff0d2","gold":"#d5ad75","berry":"#8f4b45","desc":"Сонгодог ил захидал"},{"name":"Silver Moon","bg":"#192638","top":"#526981","ink":"#f5faff","gold":"#d1e3ee","berry":"#829baa","desc":"Мөнгөн саран"},{"name":"Gilded Masquerade","bg":"#200918","top":"#6b2744","ink":"#fff0d8","gold":"#eac377","berry":"#a63640","desc":"Багт наадам"},{"name":"Nutcracker Ballet","bg":"#352038","top":"#80576b","ink":"#fff4dc","gold":"#e1b47a","berry":"#b0455c","desc":"Балетын тайз"},{"name":"Rose Quartz","bg":"#492d46","top":"#a46c8c","ink":"#fff1f8","gold":"#f4cddd","berry":"#b65d85","desc":"Сарнайн талст"},{"name":"Nordic Cabin","bg":"#173034","top":"#597272","ink":"#fff6e4","gold":"#f4c98b","berry":"#af5c4f","desc":"Умардын ойн байшин"},{"name":"Celestial Wishes","bg":"#101631","top":"#424277","ink":"#fff5fa","gold":"#f6d497","berry":"#9673b0","desc":"Оддын ертөнц"},{"name":"Golden Gala","bg":"#271b16","top":"#75603a","ink":"#fff3da","gold":"#f7d788","berry":"#8e6851","desc":"Алтан үдэш"}];
 let chapter=0,chapterAt=0,photo=null;let state={to:$('to').value,from:$('from').value,message:$('message').value,theme:0,song:'bells'},recipient=false,openedAt=0,raf=0,playing=false,ac,timer,recording=false;
-const songs=['bells','wish','auld','lofi','none'];
+const songs=['bells','wish','auld','lofi','none','silent','greensleeves','canon','musicbox','aurora','garden'];
+const themeSongs=['bells','aurora','canon','lofi','auld','musicbox','wish','canon','aurora','bells','greensleeves','silent','auld','musicbox','canon','lofi','silent','auld'];
 function normalize(x){return {to:String(x?.to||'').slice(0,40),from:String(x?.from||'').slice(0,40),message:String(x?.message||'').slice(0,240),theme:Number.isInteger(x?.theme)&&x.theme>=0&&x.theme<skins.length?x.theme:0,song:songs.includes(x?.song)?x.song:'bells'}}
 function encode(x){const a=new TextEncoder().encode(JSON.stringify(x));return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function decode(s){let b=s.replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b),x=>x.charCodeAt(0))))}
@@ -174,7 +316,7 @@ function applyEditorialTheme(){
  cv.dataset.art=motifs[i][2];
 }
 
-function updateInputs(){applyEditorialTheme();const skin=skins[state.theme],cv=$('cover');cv.dataset.theme=String(state.theme);cv.style.setProperty('--theme-top',skin.top);cv.style.setProperty('--theme-bg',skin.bg);cv.style.setProperty('--theme-gold',skin.gold);cv.style.setProperty('--theme-ink',skin.ink);cv.style.setProperty('--seal-hue',(state.theme*29)+'deg');for(const k of ['to','from','message','song'])$(k).value=state[k];for(const b of $('themes').children)b.setAttribute('aria-pressed',String(+b.dataset.i===state.theme))}
+function updateInputs(){applyEditorialTheme();const skin=skins[state.theme],cv=$('cover');cv.dataset.theme=String(state.theme);cv.style.setProperty('--theme-top',skin.top);cv.style.setProperty('--theme-bg',skin.bg);cv.style.setProperty('--theme-gold',skin.gold);cv.style.setProperty('--theme-ink',skin.ink);cv.style.setProperty('--seal-hue',(state.theme*29)+'deg');for(const k of ['to','from','message','song'])$(k).value=state[k];for(const b of $('themes').children)b.setAttribute('aria-pressed',String(+b.dataset.i===state.theme));window.syncUI&&window.syncUI()}
 skins.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.dataset.i=i;b.innerHTML='<span class="swatch" aria-hidden="true"></span><span class="theme-name">'+s.name+'</span><small>'+motifs[i][1]+'</small>';b.querySelector('.swatch').style.backgroundImage='url("'+editorialArts[i]+'")';b.onclick=()=>{state.theme=i;updateInputs();render(performance.now())};$('themes').append(b)});
 updateInputs();for(const k of ['to','from','message','song'])$(k).addEventListener('input',()=>{state[k]=$(k).value;if(k==='to')$('coverName').textContent=state.to||'Танд зориулсан';if(k==='song'&&playing){stop();play()}render(performance.now())});
 const flakes=Array.from({length:76},(_,i)=>({x:Math.random()*1080,y:Math.random()*1920,r:1+Math.random()*4,v:14+Math.random()*40,phase:Math.random()*6.28}));const sparks=Array.from({length:48},(_,i)=>({a:i/48*Math.PI*2,r:150+Math.random()*250}));
@@ -255,14 +397,110 @@ if(chapter===3){if([4,12,16,17].includes(state.theme))for(let i=0;i<4;i++)firewo
 if(openedAt&&!reduced){let p=(now-openedAt)/1600;if(p>=0&&p<1){ctx.globalAlpha=1-p;for(const a of sparks)star(540+Math.cos(a.a)*a.r*easeOutBack(p),750+Math.sin(a.a)*a.r*easeOutBack(p),8+12*(1-p),s.gold);ctx.globalAlpha=1}}
 }
 let lastFrame=0;function loop(n){if(!recording&&n-lastFrame>40){render(n);lastFrame=n}raf=requestAnimationFrame(loop)}if(reduced)render(0);else raf=requestAnimationFrame(loop);
-const melodies={bells:[64,64,64,64,64,64,64,67,60,62,64,65,65,65,65,65,64,64,64,64,62,62,64,62,67],wish:[67,72,72,74,72,71,69,69,69,74,74,76,74,72,71,67,67,76,76,77,76,74,72,69],auld:[60,65,65,65,69,67,65,67,69,65,65,69,72,74,74,72,69,69,65,67,65],lofi:[60,67,69,64,62,69,71,67,60,64,67,74,69,67,64,62]};
-function stop(){playing=false;clearInterval(timer);if(ac)ac.suspend().catch(()=>{});$('play').textContent='♫ Ая тоглуулах'}
-async function play(){if(state.song==='none')return;try{ac ||=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();playing=true;$('play').textContent='Ⅱ Ая зогсоох';let i=0;const beat=()=>{let notes=melodies[state.song];if(!notes)return;const n=notes[i++%notes.length],o=ac.createOscillator(),gain=ac.createGain(),now=ac.currentTime;o.type=state.song==='lofi'?'sine':'triangle';o.frequency.value=440*Math.pow(2,(n-69)/12);gain.gain.setValueAtTime(.001,now);gain.gain.exponentialRampToValueAtTime(.09,now+.05);gain.gain.exponentialRampToValueAtTime(.001,now+.65);o.connect(gain);gain.connect(ac.destination);o.start(now);o.stop(now+.7)};beat();timer=setInterval(beat,state.song==='lofi'?460:340)}catch{$('live').textContent='Ая тоглуулах боломжгүй байна.'}}
+/* ===== Ая хөгжмийн систем: бүгд хөтөч дээр синтезлэгддэг, нийтийн өмчийн сонгодог эсвэл өөрийн зохиосон ая ===== */
+let vol=.8,live=null;
+const Music=(()=>{
+const NB={C:0,D:2,E:4,F:5,G:7,A:9,B:11},QL={'':[0,4,7],m:[0,3,7],'7':[0,4,7,10],maj7:[0,4,7,11],m7:[0,3,7,10]};
+const midi=n=>{const m=/^([A-G])([#b]?)(-?\d)$/.exec(n);return 12*(+m[3]+1)+NB[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0)};
+const hz=m=>440*Math.pow(2,(m-69)/12);
+const toks=x=>x.split(/\s+/).filter(k=>k&&k!=='|');
+function parseMel(x){let t=0;const ev=[];for(const k of toks(x)){const[n,d]=k.split(':');if(n!=='R')ev.push({t,m:midi(n),d:+d});t+=+d}return{ev,len:t}}
+function parseCh(x){let t=0;const ev=[];for(const k of toks(x)){const[c,d]=k.split(':'),m=/^([A-G][#b]?)(.*)$/.exec(c);ev.push({t,r:midi(m[1]+'3'),iv:QL[m[2]],d:+d});t+=+d}return{ev,len:t}}
+const SONGS={
+bells:{name:'Jingle Bells',sub:'Баярын хонх',tags:['хөгжилтэй','хонх'],bpm:136,lead:'bell',ci:'pluck',acc:'beat',
+mel:'E5:1 E5:1 E5:2 | E5:1 E5:1 E5:2 | E5:1 G5:1 C5:1.5 D5:.5 | E5:4 | F5:1 F5:1 F5:1.5 F5:.5 | F5:1 E5:1 E5:1 E5:.5 E5:.5 | E5:1 D5:1 D5:1 E5:1 | D5:2 G5:2 | E5:1 E5:1 E5:2 | E5:1 E5:1 E5:2 | E5:1 G5:1 C5:1.5 D5:.5 | E5:4 | F5:1 F5:1 F5:1.5 F5:.5 | F5:1 E5:1 E5:1 E5:.5 E5:.5 | G5:1 G5:1 F5:1 D5:1 | C5:4',
+ch:'C:4 C:4 C:4 C:4 F:4 C:4 G:4 G:4 C:4 C:4 C:4 C:4 F:4 C:4 G:4 C:4'},
+wish:{name:'We Wish You a Merry Christmas',sub:'Баярын мэнд',tags:['дулаахан','вальс'],bpm:126,lead:'bell',ci:'pluck',acc:'waltz',
+mel:'D4:1 | G4:1 G4:.5 A4:.5 G4:.5 F#4:.5 | E4:1 E4:1 E4:1 | A4:1 A4:.5 B4:.5 A4:.5 G4:.5 | F#4:1 D4:1 D4:1 | B4:1 B4:.5 C5:.5 B4:.5 A4:.5 | G4:1 E4:1 D4:.5 D4:.5 | E4:1 A4:1 F#4:1 | G4:3',
+ch:'D:1 G:3 Em:3 D:3 D:3 C:3 G:3 D:3 G:3'},
+auld:{name:'Auld Lang Syne',sub:'Шинэ оны сонгодог',tags:['дурсамж','тансаг'],bpm:72,lead:'piano',ci:'piano',acc:'pad',accVel:.8,
+mel:'G4:1 | C5:1.5 C5:.5 C5:1 E5:1 | D5:1.5 D5:.5 D5:1 C5:.5 D5:.5 | E5:1.5 C5:.5 C5:1 E5:1 | G5:4 | A5:1.5 A5:.5 G5:1 E5:1 | E5:1.5 C5:.5 D5:1 C5:.5 D5:.5 | E5:1 C5:1 A4:1 A4:.5 G4:.5 | C5:4',
+ch:'G:1 C:4 G:4 C:4 C:4 F:4 G:4 F:2 G:2 C:4'},
+silent:{name:'Silent Night',sub:'Нам гүм шөнө',tags:['нам гүм','ариун'],bpm:66,lead:'piano',ci:'piano',acc:'pad',
+mel:'G4:1.5 A4:.5 G4:1 | E4:3 | G4:1.5 A4:.5 G4:1 | E4:3 | D5:2 D5:1 | B4:3 | C5:2 C5:1 | G4:3 | A4:2 A4:1 | C5:1.5 B4:.5 A4:1 | G4:1.5 A4:.5 G4:1 | E4:3 | A4:2 A4:1 | C5:1.5 B4:.5 A4:1 | G4:1.5 A4:.5 G4:1 | E4:3 | D5:2 D5:1 | F5:1.5 D5:.5 B4:1 | C5:3 | C5:2 G4:1 | E4:1.5 G4:.5 F4:1 | D4:3 | C4:3',
+ch:'C:3 C:3 C:3 C:3 G:3 G:3 C:3 C:3 F:3 F:3 C:3 C:3 F:3 F:3 C:3 C:3 G:3 G:3 C:3 C:3 C:3 G:3 C:3'},
+greensleeves:{name:'Greensleeves',sub:'Хуучин Английн ая',tags:['уянгын','гүн'],bpm:108,lead:'pluck',ci:'pluck',acc:'waltz',
+mel:'A4:1 | C5:2 D5:1 | E5:1.5 F5:.5 E5:1 | D5:2 B4:1 | G4:1.5 A4:.5 B4:1 | C5:2 A4:1 | A4:1.5 G#4:.5 A4:1 | B4:2 G#4:1 | E4:2 A4:1',
+ch:'Am:1 Am:3 C:3 G:3 Em:3 Am:3 Am:3 E:3 Am:3'},
+canon:{name:'Canon in D',sub:'Романтик сонгодог',tags:['хайр','гоёмсог'],bpm:62,lead:'piano',ci:'piano',acc:'arp',
+mel:'F#5:2 E5:2 D5:2 C#5:2 B4:2 A4:2 B4:2 C#5:2 | F#5:1 D5:.5 F#5:.5 E5:1 C#5:.5 E5:.5 D5:1 B4:.5 D5:.5 C#5:1 A4:.5 C#5:.5 B4:1 G4:.5 B4:.5 A4:1 F#4:.5 A4:.5 B4:1 G4:.5 B4:.5 C#5:2',
+ch:'D:2 A:2 Bm:2 F#m:2 G:2 D:2 G:2 A:2 D:2 A:2 Bm:2 F#m:2 G:2 D:2 G:2 A:2'},
+musicbox:{name:'Music Box',sub:'Хөгжмийн хайрцаг · өөрийн ая',tags:['зөөлөн','хайрт'],bpm:88,lead:'box',ci:'box',acc:'pad',accVel:.5,
+mel:'E5:1 G5:1 E5:1 | D5:2 C5:1 | E5:1 G5:1 C6:1 | B5:2 G5:1 | A5:1 F5:1 A5:1 | G5:2 E5:1 | D5:1 F5:1 B4:1 | C5:3',
+ch:'C:3 G:3 C:3 G:3 F:3 C:3 G:3 C:3'},
+lofi:{name:'Winter Glow',sub:'Lo-fi · өөрийн ая',tags:['тайван','өвлийн шөнө'],bpm:76,lead:'piano',ci:'piano',acc:'lofi',
+mel:'E5:1.5 G5:.5 D5:1 C5:1 | E5:1 D5:1 A4:2 | C5:1.5 A4:.5 G4:1 A4:1 | D5:3 R:1 | E5:1.5 G5:.5 A5:1 G5:1 | E5:1 D5:1 C5:2 | D5:1.5 C5:.5 A4:1 G4:1 | C5:3 R:1',
+ch:'Cmaj7:4 Am7:4 Fmaj7:4 G7:4 Cmaj7:4 Am7:4 Fmaj7:4 G7:4'},
+aurora:{name:'Aurora',sub:'Туйлын туяа · өөрийн ая',tags:['уудам','мөрөөдөл'],bpm:58,lead:'glass',ci:'piano',acc:'pad',
+mel:'E5:4 D5:2 C5:2 | A4:4 C5:4 | G4:4 E5:4 | D5:6 R:2',
+ch:'Am7:8 Fmaj7:8 Cmaj7:8 G:8'},
+garden:{name:'Дурсамжийн цэцэрлэг',sub:'Манай брэндийн ая',tags:['цэцэрлэг','дулаан'],bpm:92,lead:'box',ci:'box',acc:'arp',accVel:.9,
+mel:'F#5:1 A5:1 B5:1 A5:1 | F#5:1 E5:1 D5:2 | F#5:1 A5:1 B5:1 D6:1 | B5:2 A5:2 | G5:1 B5:1 A5:1 F#5:1 | E5:1 D5:1 E5:2 | F#5:1 E5:1 D5:1 B4:1 | D5:4',
+ch:'D:4 D:4 Bm:4 Bm:4 G:4 A:4 G:4 D:4'}
+};
+const cache={};
+function get(id){const s=SONGS[id];if(!s)return null;return cache[id]||(cache[id]=Object.assign({},s,{m:parseMel(s.mel),c:parseCh(s.ch),spb:60/s.bpm,get L(){return Math.max(this.m.len,this.c.len)}}))}
+/* дуу хоолой */
+function partials(c,o,f,t,v,dur,list,type,atk){type=type||'sine';atk=atk||.004;for(const p of list){const os=c.createOscillator(),g=c.createGain(),e=t+dur*p[2];os.type=type;os.frequency.value=f*p[0];g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v*p[1]),t+atk);g.gain.exponentialRampToValueAtTime(.0001,e);os.connect(g);g.connect(o);os.start(t);os.stop(e+.05)}}
+function lp(c,o,f){const b=c.createBiquadFilter();b.type='lowpass';b.frequency.value=f;b.connect(o);return b}
+const V={
+bell:(c,o,f,t,d,v)=>partials(c,o,f,t,v,2.2,[[1,1,1],[2.01,.5,.7],[2.76,.32,.5],[4.2,.16,.3],[5.4,.08,.2]]),
+box:(c,o,f,t,d,v)=>partials(c,o,f,t,v,1.3,[[1,1,1],[2,.3,.5],[4.97,.12,.25]]),
+glass:(c,o,f,t,d,v)=>partials(c,o,f,t,v*.8,Math.max(2.5,d*1.2+1.5),[[1,1,1],[2,.35,.9],[3,.18,.7]],'sine',.05),
+piano:(c,o,f,t,d,v)=>partials(c,lp(c,o,Math.min(f*7,4200)),f,t,v,Math.min(2.6,Math.max(.9,d*1.4)),[[1,1,1],[2,.35,.6],[3,.12,.4]],'triangle',.008),
+pluck:(c,o,f,t,d,v)=>{const b=c.createBiquadFilter();b.type='lowpass';b.frequency.setValueAtTime(Math.min(f*9,5000),t);b.frequency.exponentialRampToValueAtTime(Math.max(f*1.5,200),t+.5);b.connect(o);partials(c,b,f,t,v,1.1,[[1,1,1],[2,.3,.6]],'triangle',.006)},
+bass:(c,o,f,t,d,v)=>partials(c,o,f,t,v*1.1,Math.min(1.6,Math.max(.6,d)),[[1,1,1],[2,.15,.5]],'sine',.01),
+pad:(c,o,f,t,d,v)=>{const out=c.createGain(),b=lp(c,out,1100),att=Math.min(.6,d*.4),e=t+d+.6;out.connect(o);out.gain.setValueAtTime(.0001,t);out.gain.exponentialRampToValueAtTime(v,t+att);out.gain.setValueAtTime(v,t+d);out.gain.exponentialRampToValueAtTime(.0001,e);for(const dt of[-6,6]){const os=c.createOscillator();os.type='sawtooth';os.frequency.value=f;os.detune.value=dt;os.connect(b);os.start(t);os.stop(e+.05)}}
+};
+function noise(c){return c._nb||(c._nb=(()=>{const b=c.createBuffer(1,Math.floor(c.sampleRate*.2),c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b})())}
+function hat(c,o,t,v){const s=c.createBufferSource(),h=c.createBiquadFilter(),g=c.createGain();s.buffer=noise(c);h.type='highpass';h.frequency.value=7000;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.05);s.connect(h);h.connect(g);g.connect(o);s.start(t);s.stop(t+.06)}
+function kick(c,o,t,v){const os=c.createOscillator(),g=c.createGain();os.frequency.setValueAtTime(130,t);os.frequency.exponentialRampToValueAtTime(45,t+.12);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.28);os.connect(g);g.connect(o);os.start(t);os.stop(t+.3)}
+/* хөвч: дагалдах хэсэг */
+function comp(S,c,o,h,T){
+const spb=S.spb,k=S.accVel||1,r=h.r,tones=h.iv.map(i=>r+12+i),ins=V[S.ci],at=b=>T+b*spb,b0=r-12;
+switch(S.acc){
+case 'pad':tones.forEach(m=>V.pad(c,o,hz(m),T,h.d*spb,.04*k));V.bass(c,o,hz(b0),T,h.d*spb,.15);break;
+case 'arp':{const seq=[tones[0],tones[1],tones[2],tones[0]+12],pat=[0,1,2,3,2,1];for(let i=0;i<h.d*2;i++)ins(c,o,hz(seq[pat[i%6]]),at(i*.5),.5*spb,.07*k);V.bass(c,o,hz(b0),T,h.d*spb,.15);break}
+case 'waltz':V.bass(c,o,hz(b0),T,spb*2,.16);for(let b=1;b<h.d;b++)tones.forEach(m=>ins(c,o,hz(m),at(b),.3*spb,.05*k));break;
+case 'beat':for(let b=0;b<h.d;b++){if(b%2===0)V.bass(c,o,hz(b0),at(b),spb,.15);else tones.forEach(m=>ins(c,o,hz(m),at(b),.3*spb,.045*k))}break;
+case 'lofi':for(let b=0;b<h.d;b++){hat(c,o,at(b+.5),.05);if(b%2===0)kick(c,o,at(b),.3)}V.bass(c,o,hz(b0),T,spb*2,.17);if(h.d>=4)V.bass(c,o,hz(b0+7),at(2.5),spb,.12);[1.5,3].forEach(b=>{if(b<h.d)tones.concat(tones[0]+12).forEach(m=>ins(c,o,hz(m),at(b),.4*spb,.045))});break}}
+function impulse(c){return c._ir||(c._ir=(()=>{const n=Math.floor(c.sampleRate*2.4),b=c.createBuffer(2,n,c.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.6)}return b})())}
+function chain(c,out,v){
+const bus=c.createGain(),dry=c.createGain(),wet=c.createGain(),cv=c.createConvolver(),master=c.createGain(),cp=c.createDynamicsCompressor();
+cv.buffer=impulse(c);dry.gain.value=.8;wet.gain.value=.32;bus.connect(dry);bus.connect(cv);cv.connect(wet);dry.connect(master);wet.connect(master);master.connect(cp);cp.connect(out);
+master.gain.setValueAtTime(0,c.currentTime);master.gain.linearRampToValueAtTime(v,c.currentTime+.12);
+return{bus,master,cp}}
+function window_(S,c,bus,t0,a,b){
+const L=S.L;
+for(let k=Math.floor(a/L);k*L<b;k++){
+for(const e of S.m.ev){const x=k*L+e.t;if(x>=a&&x<b)V[S.lead](c,bus,hz(e.m),t0+x*S.spb,e.d*S.spb,.22)}
+for(const h of S.c.ev){const x=k*L+h.t;if(x>=a&&x<b)comp(S,c,bus,h,t0+x*S.spb)}}}
+function loopBuf(c,out,buf,v,secs){const h=chain(c,out,v),s=c.createBufferSource();s.buffer=buf;s.loop=true;s.connect(h.master);s.start(c.currentTime+.04);if(secs)s.stop(c.currentTime+.04+secs);return{h,s}}
+return{
+list:SONGS,buffer:null,
+canPlay:id=>id==='mine'?!!Music.buffer:!!SONGS[id],
+info:id=>{const S=get(id);return{m:S.m.len,c:S.c.len,sec:S.L*S.spb}},
+start(c,out,id,v){
+if(id==='mine'&&Music.buffer){const r=loopBuf(c,out,Music.buffer,v);return{setVol(x){r.h.master.gain.setTargetAtTime(x,c.currentTime,.05)},stop(){r.h.master.gain.cancelScheduledValues(c.currentTime);r.h.master.gain.setTargetAtTime(0,c.currentTime,.06);setTimeout(()=>{try{r.s.stop();r.h.cp.disconnect()}catch{}},500)}}}
+const S=get(id),h=chain(c,out,v),t0=c.currentTime+.12;let next=0;
+const pump=()=>{const tg=(c.currentTime-t0)/S.spb+3.5;if(tg>next){window_(S,c,h.bus,t0,next,tg);next=tg}};pump();const iv=setInterval(pump,150);
+return{setVol(x){h.master.gain.setTargetAtTime(x,c.currentTime,.05)},stop(){clearInterval(iv);h.master.gain.cancelScheduledValues(c.currentTime);h.master.gain.setTargetAtTime(0,c.currentTime,.06);setTimeout(()=>{try{h.cp.disconnect()}catch{}},500)}}},
+renderTo(c,out,id,secs,v){
+if(id==='mine'&&Music.buffer){const r=loopBuf(c,out,Music.buffer,v,secs);r.h.master.gain.setValueAtTime(v,c.currentTime+secs-1.2);r.h.master.gain.linearRampToValueAtTime(0,c.currentTime+secs);return}
+const S=get(id),h=chain(c,out,v),t0=c.currentTime+.04;window_(S,c,h.bus,t0,0,secs/S.spb);
+h.master.gain.setValueAtTime(v,t0+secs-1.4);h.master.gain.linearRampToValueAtTime(0,t0+secs)}
+}})();
+function stop(){playing=false;if(live){live.stop();live=null}$('play').textContent='♫ Ая тоглуулах';window.syncUI&&syncUI()}
+async function play(){
+if(state.song==='none'||!Music.canPlay(state.song))return;
+try{ac ||=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();if(live){live.stop();live=null}
+live=Music.start(ac,ac.destination,state.song,vol);playing=true;$('play').textContent='Ⅱ Ая зогсоох';window.syncUI&&syncUI()}
+catch{$('live').textContent='Ая тоглуулах боломжгүй байна.'}}
 $('play').onclick=()=>playing?stop():play();function setChapter(n){$('art').setAttribute('aria-label',n===0?'Шинэ жилийн мэндчилгээний дугтуй':(n===1?'Нандин дурсамж · '+state.to:n===2?'Захидал · '+state.message:'Шинэ оны мэнд · '+state.to+' · '+state.message+' · '+state.from));chapter=n;chapterAt=performance.now();$('chapterControls').hidden=n===0;$('chapterLabel').textContent=['','1 / 3 · Дурсамж','2 / 3 · Захидал','3 / 3 · Шинэ оны мэнд'][n];$('next').textContent=n===3?'Дахин үзэх ↻':'Үргэлжлүүлэх →';render(performance.now())} $('next').onclick=()=>chapter===3?cover():setChapter(chapter+1);$('photo').onchange=async()=>{let f=$('photo').files[0];if(!f)return;if(f.size>12000000){$('live').textContent='12 МБ-аас бага зураг сонгоно уу.';return}try{const img=new Image(),url=URL.createObjectURL(f);img.src=url;await img.decode();URL.revokeObjectURL(url);photo=img;dismissCover();setChapter(1);$('live').textContent='Зураг цасан бөмбөлөгт нэмэгдлээ.'}catch{$('live').textContent='Зургийг уншиж чадсангүй.'}};let openingSequence=0;
 function dismissCover(){openingSequence++;$('cover').hidden=true;$('cover').classList.remove('opening','opened');$('seal').disabled=false;$('seal').classList.remove('unwrapped')}
 function cover(){openingSequence++;setChapter(0);$('cover').dataset.theme=String(state.theme);$('seal').classList.remove('unwrapped');$('seal').disabled=false;$('coverName').textContent=state.to||'Танд зориулсан';$('cover').hidden=false;$('cover').classList.remove('opened','opening');stop()}
 $('previewBtn').onclick=()=>{cover();$('cover').scrollIntoView({block:'center',behavior:reduced?'auto':'smooth'})};$('seal').onclick=()=>{if($('seal').disabled)return;const seq=++openingSequence;$('seal').classList.add('unwrapped');$('seal').disabled=true;$('cover').classList.add('opening');openedAt=performance.now();setTimeout(()=>{if(seq!==openingSequence)return;$('cover').classList.add('opened');setChapter(1);setTimeout(()=>{if(seq!==openingSequence)return;$('cover').hidden=true;$('seal').disabled=false},reduced?0:800)},reduced?0:1200);if(!playing)play()};if(recipient)cover();else setChapter(3);
-function link(){const x=normalize(state);return location.origin+location.pathname+'#n='+encode([x.to,x.from,x.message,x.theme,songs.indexOf(x.song)])}
+function link(){const x=normalize(state);return location.origin+location.pathname+'#n='+encode([x.to,x.from,x.message,x.theme,songs.indexOf(state.song==='mine'?themeSongs[x.theme]:x.song)])}
 async function copy(){try{await navigator.clipboard.writeText(link());$('live').textContent='Холбоос хууллаа.'}catch{prompt('Холбоосоо хуулна уу',link())}}
 $('copyLink').onclick=copy;$('share').onclick=async()=>{if(navigator.share){try{await navigator.share({title:'Шинэ оны мэнд!',text:'Чамд зориулсан баярын мэндчилгээ ✦',url:link()});return}catch(e){if(e.name==='AbortError')return}}copy()};
 function download(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
@@ -277,15 +515,44 @@ function cleanup(){if(done)return;done=true;cancelAnimationFrame(frame);stream?.
 function fail(){failed=true;status.textContent='Видео үүсгэхэд алдаа гарлаа. Дахин оролдоно уу.';if(rec?.state==='recording')rec.stop();else cleanup()}
 cancel.onclick=()=>{cancelled=true;status.textContent='Видео бэлтгэл цуцлагдлаа.';if(rec?.state==='recording')rec.stop();else cleanup()};
 try{stream=c.captureStream(24);let dest;
-if(state.song!=='none'&&melodies[state.song]){try{audio=new (window.AudioContext||window.webkitAudioContext)();await audio.resume();dest=audio.createMediaStreamDestination();dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));hasAudio=true}catch{audio?.close().catch(()=>{});audio=null}}
+if(Music.canPlay(state.song)){try{audio=new (window.AudioContext||window.webkitAudioContext)();await audio.resume();dest=audio.createMediaStreamDestination();dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));hasAudio=true}catch{audio?.close().catch(()=>{});audio=null}}
 if(cancelled){stream?.getTracks().forEach(t=>t.stop());audio?.close().catch(()=>{});return}
 const formats=hasAudio?['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm']:['video/mp4;codecs=avc1.42001f','video/mp4','video/webm;codecs=vp8','video/webm'];
 for(const mimeType of formats){if(!MediaRecorder.isTypeSupported(mimeType))continue;try{rec=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:6500000,audioBitsPerSecond:128000});break}catch{}}
 if(!rec)rec=new MediaRecorder(stream);const chunks=[];
 rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onerror=fail;rec.onstop=()=>{const type=rec.mimeType||chunks[0]?.type||'video/webm',blob=new Blob(chunks,{type});cleanup();if(cancelled||failed)return;if(!blob.size){status.textContent='Видео хоосон байна.';return}const mp4=type.includes('mp4');download(blob,'dursamj-2027.'+(mp4?'mp4':'webm'));status.textContent='18 секундийн '+(mp4?'MP4':'WebM')+' видео хадгалах хүсэлт илгээлээ. '+(hasAudio?'Аятай.':'Ая байхгүй.')+(mp4?'':' Зарим Story апп WebM дэмжихгүй.')};
 setChapter(0);openedAt=0;render(performance.now());rec.start(1000);
-if(hasAudio){const notes=melodies[state.song],step=state.song==='lofi'?.46:.34,base=audio.currentTime+.04;for(let i=0;i*step<17.8;i++){const o=audio.createOscillator(),g=audio.createGain(),t=base+i*step,end=Math.min(t+.65,base+18);o.type=state.song==='lofi'?'sine':'triangle';o.frequency.value=440*Math.pow(2,(notes[i%notes.length]-69)/12);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.09,t+.05);g.gain.exponentialRampToValueAtTime(.001,end);o.connect(g);g.connect(dest);o.start(t);o.stop(end)}}
+if(hasAudio){Music.renderTo(audio,dest,state.song,18,vol)}
 const begin=performance.now();let phase=0;function tick(now){if(done||cancelled||failed)return;const elapsed=now-begin,p=elapsed<2500?0:elapsed<6500?1:elapsed<12500?2:3;if(p!==phase){phase=p;setChapter(p);if(p===1)openedAt=now}render(now);progress.value=Math.min(100,elapsed/duration*100);status.textContent='Видео бэлтгэж байна · '+Math.floor(progress.value)+'%';if(elapsed>=duration){if(rec.state==='recording')rec.stop();return}frame=requestAnimationFrame(tick)}frame=requestAnimationFrame(tick);
 }catch{fail()}
 };
+/* ===== Редакторын нэмэлт: аяны сонголт, загварын эгнээ, тоолуур ===== */
+let songTouched=false;
+const songBox=$('songs'),ORDER=['bells','wish','auld','silent','greensleeves','canon','musicbox','lofi','aurora','garden'];
+function playIcon(){return '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="ic-play" d="M8 5v14l11-7z"/><path class="ic-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>'}
+function songCard(id,s){return '<div class="song" data-id="'+id+'"'+(id==='mine'?' hidden':'')+'><input class="sr" type="radio" name="songpick" id="sp-'+id+'" value="'+id+'"><label for="sp-'+id+'"><span class="s-name">'+s.name+'</span><span class="s-sub">'+s.sub+'</span><span class="s-tags">'+s.tags.map(t=>'<i>'+t+'</i>').join('')+'<i class="sug-tag" hidden>★ Загварт тохирсон</i></span></label><button type="button" class="sp-play" data-id="'+id+'" aria-pressed="false" aria-label="Сонсох: '+s.name+'">'+playIcon()+'</button><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></div>'}
+songBox.innerHTML=ORDER.map(id=>songCard(id,Music.list[id])).join('')+songCard('mine',{name:'Миний дуу',sub:'',tags:['зөвхөн энэ төхөөрөмж']})+'<div class="song none" data-id="none"><input class="sr" type="radio" name="songpick" id="sp-none" value="none"><label for="sp-none"><span class="s-name">Аягүй</span><span class="s-sub">Чимээгүй мэндчилгээ</span></label></div>';
+function setSong(id,touched){if(touched)songTouched=true;state.song=id;$('song').value=id;if(playing){stop();if(id!=='none')play()}syncUI();render(performance.now())}
+songBox.addEventListener('change',e=>{if(e.target.name==='songpick')setSong(e.target.value,true)});
+songBox.addEventListener('click',e=>{const b=e.target.closest('.sp-play');if(!b)return;const id=b.dataset.id;if(playing&&state.song===id){stop();return}setSong(id,true);play()});
+const NOTE_DEFAULT='Бүх ая нийтийн өмчийн сонгодог эсвэл өөрийн зохиосон. Хөтөч дээр синтезлэгдэж тоглоно, тиймээс бичлэг, хуулбар ашиглаагүй.';
+window.syncUI=function(){
+$('msgCount').textContent=state.message.length;
+const sk=skins[state.theme];$('themeName').textContent=sk.name;$('themeDesc').textContent='· '+(sk.desc||'');
+const sug=themeSongs[state.theme];
+for(const d of songBox.children){const id=d.dataset.id,on=state.song===id,r=d.querySelector('input'),b=d.querySelector('.sp-play'),t=d.querySelector('.sug-tag');d.classList.toggle('on',on);if(r)r.checked=on;d.classList.toggle('playing',on&&playing);if(b)b.setAttribute('aria-pressed',String(on&&playing));if(t)t.hidden=id!==sug}
+$('songNote').textContent=state.song==='mine'?'Таны дуу зөвхөн энэ төхөөрөмж дээр тоглоно, видеонд орно, харин холбоосоор дамжихгүй (хүлээн авагч загварт тохирсон аяыг сонсоно). Зөвхөн ашиглах эрхтэй дуугаа оруулаарай.':NOTE_DEFAULT};
+$('message').addEventListener('input',()=>syncUI());
+$('vol').oninput=e=>{vol=e.target.value/100;if(live)live.setVol(vol)};
+$('themes').addEventListener('click',e=>{if(!e.target.closest('button'))return;if(!songTouched&&state.song!==themeSongs[state.theme])setSong(themeSongs[state.theme],false)});
+const rail=$('themes');
+$('railPrev').onclick=()=>rail.scrollBy({left:-rail.clientWidth*.8,behavior:reduced?'auto':'smooth'});
+$('railNext').onclick=()=>rail.scrollBy({left:rail.clientWidth*.8,behavior:reduced?'auto':'smooth'});
+function centerTheme(){const b=rail.children[state.theme];if(b)rail.scrollLeft=Math.max(0,b.offsetLeft-(rail.clientWidth-b.offsetWidth)/2)}
+$('photo').addEventListener('change',()=>{const f=$('photo').files[0];$('photoName').textContent=f?f.name:'Зураг сонгоогүй';$('photoClear').hidden=!f});
+$('photoClear').onclick=()=>{photo=null;$('photo').value='';$('photoName').textContent='Зураг сонгоогүй';$('photoClear').hidden=true;render(performance.now());$('live').textContent='Зургийг арилгалаа.'};
+$('audioFile').onchange=async()=>{const f=$('audioFile').files[0];if(!f)return;if(f.size>15e6){$('live').textContent='15 МБ-аас бага дуу сонгоно уу.';return}
+try{ac ||=new (window.AudioContext||window.webkitAudioContext)();Music.buffer=await ac.decodeAudioData(await f.arrayBuffer());const d=songBox.querySelector('[data-id="mine"]');d.hidden=false;d.querySelector('.s-sub').textContent=f.name.slice(0,40);setSong('mine',true);$('live').textContent='Таны дуу нэмэгдлээ.'}
+catch{$('live').textContent='Дууны файлыг уншиж чадсангүй. MP3, WAV, M4A оруулна уу.'}};
+syncUI();centerTheme();
 </script></body></html>
