@@ -407,9 +407,9 @@ body{background:#1b2421}#stage{background:#1b2421}
   var canvas = document.getElementById('gl');
   var renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: innerWidth>=800, alpha: false, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   } catch (err) { showFallback(); return; }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, innerWidth<800?1:1.35));
+  var pixelCap = Math.min(window.devicePixelRatio || 1, innerWidth<800?1.5:2), pixelNow = pixelCap; renderer.setPixelRatio(pixelNow);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.setClearColor(0x25322a, 1);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
 
@@ -1042,7 +1042,7 @@ body{background:#1b2421}#stage{background:#1b2421}
   }
   function frame(now) {
     if(document.getElementById('fallback').classList.contains('on'))return;requestAnimationFrame(frame);
-    var dt = Math.min(0.075, (now - last) / 1000); last = now;if(!cinemaReduced&&cinematicLights.length){cinematicLights.forEach(([light,intensity],i)=>{const t=Math.max(0,Math.min(1,(now-cinematicStart-i*100)/900));light.intensity=intensity*(.25+.75*t*t*(3-2*t));});if(now-cinematicStart>900+cinematicLights.length*100)cinematicLights=[];}
+    frameCount++;var dt = Math.min(0.075, (now - last) / 1000); last = now;if(!cinemaReduced&&cinematicLights.length){cinematicLights.forEach(([light,intensity],i)=>{const t=Math.max(0,Math.min(1,(now-cinematicStart-i*100)/900));light.intensity=intensity*(.25+.75*t*t*(3-2*t));});if(now-cinematicStart>900+cinematicLights.length*100)cinematicLights=[];}
     var frozen = viewer.classList.contains('open')||letterDialog.open;hiddenLetters.forEach((mesh,i)=>{mesh.position.y=1.3+Math.sin(now/900+i)*.09;mesh.rotation.y=.25+Math.sin(now/1400+i)*.16});
 
     var ix = joy.x, iy = joy.y;
@@ -1120,6 +1120,47 @@ body{background:#1b2421}#stage{background:#1b2421}
     else camera.lookAt(camTarget.x+lookNx*lookOff,1.85+lookOff*.12,camTarget.z+lookNz*lookOff);
     try{renderer.render(scene,camera);document.getElementById('loading').classList.add('gone')}catch(err){console.error(err);showFallback();return}
   }
+  var frameCount = 0;
+
+  /* ---------- quality polish: reflections, plaster texture, adaptive resolution, vignette ---------- */
+  (function () {
+    try {
+      var es = new THREE.Scene();
+      es.add(new THREE.Mesh(new THREE.BoxGeometry(60, 24, 60), new THREE.MeshBasicMaterial({ color: 0xe9ddd0, side: THREE.BackSide })));
+      [[-14, 11, -29, 0], [14, 11, -29, 0], [0, 11, 29, 0], [-29, 11, 0, 1], [29, 11, 0, 1]].forEach(function (w) {
+        var m = new THREE.Mesh(new THREE.PlaneGeometry(9, 12), new THREE.MeshBasicMaterial({ color: 0xfff6e8, side: THREE.DoubleSide }));
+        m.position.set(w[0], w[1], w[2]); if (w[3]) m.rotation.y = Math.PI / 2; es.add(m);
+      });
+      var top = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+      top.rotation.x = Math.PI / 2; top.position.y = 11.5; es.add(top);
+      var pm = new THREE.PMREMGenerator(renderer);
+      scene.environment = pm.fromScene(es, 0.04).texture; pm.dispose();
+    } catch (e) { console.warn('env map', e); }
+    var pc = document.createElement('canvas'); pc.width = pc.height = 256;
+    var px = pc.getContext('2d'), n, seed = 11;
+    function r() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    px.fillStyle = '#808080'; px.fillRect(0, 0, 256, 256);
+    for (n = 0; n < 5000; n++) { var v = 110 + Math.round(r() * 60); px.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.35)'; px.fillRect(r() * 256, r() * 256, 1 + r() * 3, 1 + r() * 3); }
+    var plaster = new THREE.CanvasTexture(pc); plaster.wrapS = plaster.wrapT = THREE.RepeatWrapping; plaster.repeat.set(8, 4); plaster.anisotropy = 4;
+    var seen = {};
+    scene.traverse(function (o) {
+      if (!o.isMesh || !o.material || !o.material.isMeshStandardMaterial) return;
+      var m = o.material; if (seen[m.uuid]) return; seen[m.uuid] = 1;
+      m.envMapIntensity = m.metalness > 0.3 ? 1.1 : 0.35;
+      if (m.roughness >= 0.55 && !m.map && !o.isSkinnedMesh) { m.bumpMap = plaster; m.bumpScale = 0.12; }
+      m.needsUpdate = true;
+    });
+    var amb = null; scene.traverse(function (o) { if (o.isAmbientLight) amb = o; }); if (amb) amb.intensity *= 0.78;
+    var vg = document.createElement('div');
+    vg.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 45%,transparent 58%,rgba(20,12,16,.32) 100%)';
+    document.body.appendChild(vg);
+    var accT = 0, accN = 0, lastT = performance.now();
+    window.addEventListener('museum-frame', function () {});
+    setInterval(function () { /* adaptive resolution: drop pixel ratio if the device struggles */
+      var now = performance.now(), el = now - lastT; lastT = now; var fps = frameCount * 1000 / el; frameCount = 0;
+      if (fps && fps < 34 && pixelNow > 1) { pixelNow = Math.max(1, pixelNow - 0.25); renderer.setPixelRatio(pixelNow); resize(); }
+    }, 2500);
+  })();
   requestAnimationFrame(frame);
 })().catch(err=>{console.error('Museum initialization',err);document.getElementById('loading').textContent='Музейг ачаалж чадсангүй. Буцаад дахин оролдоно уу.';document.getElementById('loading').style.pointerEvents='none';document.getElementById('museumExit').style.zIndex='50';});
 </script>
