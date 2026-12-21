@@ -267,12 +267,36 @@ c.restore()
  observer?.observe(album);reduced.addEventListener?.('change',schedule,opts);
  album.addEventListener('toggle',schedule,{...opts,capture:true});
  album.addEventListener('album-mode',schedule,opts);
+ function slowSeal(target,instant){
+  stopSeal();
+  const start=scrollY,delta=target-start;
+  if(instant||delta<3){scrollTo({top:target,behavior:'instant'});return}
+  const duration=3200*Math.sqrt(Math.min(1,delta/(innerHeight*1.45)));
+  let began;
+  function step(now){
+   if(began===undefined)began=now;
+   const u=Math.max(0,Math.min(1,(now-began)/duration));
+   const fraction=.5-.5*Math.cos(Math.PI*u);
+   scrollTo({top:start+fraction*delta,behavior:'instant'});
+   sealFrame=u<1?requestAnimationFrame(step):0
+  }
+  sealFrame=requestAnimationFrame(step)
+ }
+ let sealFrame=0;
+ function stopSeal(){if(sealFrame)cancelAnimationFrame(sealFrame);sealFrame=0}
+ for(const event of ['wheel','touchstart','pointerdown','keydown','resize','pagehide'])addEventListener(event,stopSeal,opts);
+ document.addEventListener('visibilitychange',stopSeal,opts);
+ reduced.addEventListener?.('change',stopSeal,opts);
  stage.onclick=()=>{
-  if(!ready){album.scrollIntoView();return}
-  if(state.track&&state.track!=='0'&&!audioTimer&&p<.73)musicToggle();
-  const r=wrap.getBoundingClientRect();scrollTo({top:scrollY+r.bottom-(p<.73?stage.offsetHeight:0),behavior:reduced.matches?'instant':'smooth'})
+  if(!ready)return;
+  const r=wrap.getBoundingClientRect(),target=scrollY+r.bottom;
+  if(p<.97){
+   if(state.track&&state.track!=='0'&&!audioTimer)musicToggle();
+   slowSeal(target-stage.offsetHeight,reduced.matches)
+  }else scrollTo({top:target,behavior:reduced.matches?'instant':'smooth'})
  };
  function clean(){
+  stopSeal();
   done=true;observer?.disconnect();cancelAnimationFrame(pending);shots.forEach(x=>setPose(x,null));controller.abort();cancelAnimationFrame(raf);wrap.remove();
   pages.forEach(el=>{el.style.removeProperty('translate');el.style.removeProperty('opacity')})
  }
