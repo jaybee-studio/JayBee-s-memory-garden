@@ -4,7 +4,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top left,#50201f,transparent 62%),#160d10;color:#fff4de;font:15px/1.5 system-ui;min-height:100vh}a{color:#f1c995}header,main{width:min(960px,92%);margin:auto}header{display:flex;justify-content:space-between;padding:22px 0;letter-spacing:2px;font:16px Georgia}header a{text-decoration:none}
 main{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:start;padding-bottom:60px}section{position:sticky;top:12px;text-align:center}article{width:min(100%,49vh);margin:auto;aspect-ratio:543/965;position:relative;container-type:inline-size;border-radius:14px;overflow:hidden;box-shadow:0 14px 50px #0008;isolation:isolate;color:#641a22;font:16px Georgia,serif}
-.art,.tone{position:absolute;inset:0;background:url(cards.webp) 50% 0/300% 100%;z-index:-2}.tone{opacity:.74;background:var(--tone,transparent);mix-blend-mode:color;z-index:-1;transition:background .45s}
+.art{position:absolute;inset:0;background:url(cards.webp) 50% 0/300% 100%;z-index:-2}.tone{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
 article>*:not(.art,.tone){position:absolute;translate:-50% -50%;left:var(--x);top:var(--y);text-align:center}
 .paper{--x:35%;--y:44%;width:46%;rotate:-7deg;font-size:3.35cqw;line-height:1.24;overflow-wrap:anywhere}.paper i{display:block;font-size:6.4cqw;line-height:1.03;margin:2cqw 0}.paper b{display:block;font-weight:normal;margin:1.8cqw auto}.paper small{letter-spacing:.28em}
 button,input,textarea,select{font:inherit;color:inherit;border-radius:10px;padding:11px 13px;border:1px solid #efd2ad47;background:#fff1df09;min-width:0}button{cursor:pointer}button:hover,button:focus-visible,input:focus,textarea:focus{border-color:#ffe3b8}button[aria-pressed=true],.primary{color:#46161b;background:#f2cf9f}
@@ -22,21 +22,32 @@ h1,h2{font:normal clamp(29px,4vw,42px)/1.15 Georgia;margin:8px 0}p,small{color:#
 #music:not(.big) a{display:none}
 #music a{display:block;padding:8px}
 section:has(#music:not([hidden])){position:static}
+
+.colors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.colors button,.colors .custom{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 3px;background:#fff1df05;color:#f4dec4;width:100%;height:46px;border:1px solid #efd2ad47;border-radius:10px;font-size:13px;margin:0}
+.colors button:before{content:'';width:20px;height:20px;border-radius:50%;background:var(--c);border:1px solid #efdfbe66}
+.colors button[aria-pressed=true],.colors .custom.active{background:#45292a;outline:1px solid #f2cf9f}
+.colors input{width:24px;height:24px;padding:0;border:0;cursor:pointer}
+#music.big{z-index:30}
+#music:not(.big){margin:10px auto}
+#music .row button{font-size:13px}
+#music:not([hidden])+p{display:none}
+#music.big:before{content:'Жижигрүүлбэл дуу үргэлжилнэ';display:block;font-size:14px;color:#ffdfae;margin:4px 0 10px}
 </style>
 <header><a href="/">← ДУРСАМЖ</a><span>✧ &nbsp; 2027</span></header>
-<main><section><article class="b"><div class="art"></div><div class="tone"></div>
+<main><section><article class="b"><div class="art"></div><canvas class="tone" width="543" height="965" aria-hidden="true" hidden></canvas>
 <div class="paper"><small>УРИЛГА</small><i id="title"></i><span id="host"></span><b id="date"></b><span id="place"></span></div>
 <button class="play" aria-label="Дуу сонсох">▶</button><button class="more">Дэлгэрэнгүй</button>
 <div class="extra"></div><div class="stamp">2027</div></article>
 <aside id="music" hidden aria-label="YouTube тоглуулагч">
 <div id="track"></div>
 <a target="_blank" rel="noopener" id="youtube">YouTube дээр сонсох ↗</a>
-<div class="row"><button id="size">Хаах</button><button id="stop">■ Зогсоох</button></div>
+<div class="row"><button id="size">Жижигрүүлэх</button><button id="stop">■ Зогсоох</button></div>
 </aside>
 <p>Пянз дээр дарж дуугаа сонсоорой.</p><button hidden id="back">← Засварлах</button></section>
 <form><h1>Шинэ жилийн урилга</h1><div class="price"><s>5,000₮</s> &nbsp;2,500₮ &nbsp;<strong>−50%</strong></div>
 <label>Загвараа сонгоорой</label><div class="row designs"><button type="button">Гэр бүл</button><button type="button">Лааны гэрэл</button><button type="button">Алтан хонх</button></div>
-<label>Чимэглэлийн өнгө</label><div class="row colors"><input type="color" aria-label="Өөр өнгө сонгох" value="#932641"></div>
+<label>Даавуу, туузны өнгө</label><div class="row colors"><input type="color" aria-label="Өөр өнгө сонгох" value="#932641"></div>
 <label>Гарчиг<input name="heading" required maxlength="32" value="Шинэ жилийн баяр"></label>
 <label>Уригч<input name="sender" maxlength="36" required value="Батын гэр бүл"></label>
 <label>Огноо, цаг<input type="datetime-local" name="time" required value="2026-12-31T19:00"></label>
@@ -48,4 +59,4 @@ section:has(#music:not([hidden])){position:static}
 <button class="primary">QPay-ээр төлөх · 2,500₮</button>
 <small>Төлбөр баталгаажсаны дараа урилгын холбоосоо хуулж зочдодоо илгээгээрэй. Холбоосыг авсан хүн бүр урилгыг үзнэ.</small><p><button type="button" id="manual">Чатаар захиалах</button></p><p id="error" role="alert"></p></form></main>
 <dialog><div id="body"></div><button id="close">Хаах</button></dialog>
-<script type="module" src="app.js?v=music2"></script></html>
+<script type="module" src="app.js?v=fabric3"></script></html>

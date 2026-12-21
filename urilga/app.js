@@ -1,4 +1,6 @@
 const $=s=>document.querySelector(s), form=$('form'),f=form.elements,card=$('article'),modal=$('dialog'),body=$('#body')
+import {fabrics} from './fabric.js'
+const paint=fabrics($('.tone'))
 let design=1,tone=''
 function video(){
  if(f.song.value)return f.song.value
@@ -11,7 +13,8 @@ function video(){
 }
 function render(){
  card.className='abc'[design]
- card.style.setProperty('--tone',tone||'transparent')
+ paint(design,tone)
+ $('.custom').classList.toggle('active',!!tone&&![...document.querySelectorAll('.colors button')].some(b=>b.dataset.color===tone))
  document.querySelectorAll('.designs button').forEach((el,i)=>el.setAttribute('aria-pressed',design===i))
  document.querySelectorAll('.colors button').forEach(el=>el.setAttribute('aria-pressed',tone===el.dataset.color))
  $('#custom').hidden=!!f.song.value
@@ -31,11 +34,16 @@ function render(){
  }
 }
 document.querySelectorAll('.designs button').forEach((b,i)=>b.onclick=()=>{design=i;render()})
-for(const [color,label] of [['','Эх өнгө'],['#9e0827','Бордо'],['#08553b','Маргад'],['#173962','Хөх'],['#875782','Нил ягаан'],['#b18a43','Алт']]){
- const b=document.createElement('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.dataset.color=color;b.style.setProperty('--c',color||'conic-gradient(#ab2634,#efc389,#125544,#ab2634)')
+for(const [color,label] of [['','Эх өнгө'],['#08553b','Маргад'],['#173962','Хөх'],['#875782','Ягаан'],['#b18a43','Алт']]){
+ const b=document.createElement('button');b.type='button';b.textContent=label;b.title=label;b.setAttribute('aria-label',label);b.dataset.color=color;b.style.setProperty('--c',color||'conic-gradient(#ab2634,#efc389,#125544,#ab2634)')
  b.onclick=()=>{tone=color;render()};$('.colors').insertBefore(b,$('[type=color]'))
 }
-$('[type=color]').oninput=e=>tone=e.target.value
+const picker=$('[type=color]'),customLabel=document.createElement('label')
+customLabel.className='custom'
+customLabel.append(picker,'Өөр өнгө')
+$('.colors').append(customLabel)
+picker.oninput=e=>tone=e.target.value
+picker.onchange=()=>{tone=picker.value;render()}
 form.oninput=render
 new ResizeObserver(render).observe(card)
 $('#close').onclick=()=>modal.close()
@@ -52,7 +60,7 @@ const music=$('#music'),track=$('#track'),size=$('#size')
 let opener
 function expandMusic(big){
  music.classList.toggle('big',big)
- size.textContent=big?'Хаах':'Томруулах'
+ size.textContent=big?'Жижигрүүлэх':'Томруулах'
  size.setAttribute('aria-expanded',String(big))
  if(big)size.focus({preventScroll:true})
  else opener?.focus({preventScroll:true})
