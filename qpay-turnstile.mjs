@@ -27,13 +27,15 @@ export function createQpayChallenge(siteKey,api,dom=document,world=window){
  }
  function hide(){remove();box.hidden=true;callback=null;}
  async function start(){
-  remove();const stamp=version;box.hidden=false;retry.hidden=true;hint.textContent='Төлбөр үүсгэх аюулгүй байдлын шалгалт…';
+  remove();const stamp=version;box.hidden=false;retry.hidden=true;hint.textContent='Cloudflare шалгаж байна. «Verify you are human» гарвал зүүн талын нүдийг тэмдэглэнэ үү.';
+  const reveal=()=>{if(stamp===version)box.scrollIntoView({block:'center'});};
+  const waiting='«Verify you are human» гэсэн бичгийн зүүн талын нүдийг тэмдэглэнэ үү. Баталгаажмагц QR автоматаар үүснэ.';
   const fail=code=>{
    if(stamp!==version)return;
    clearTimeout(watchdog);
    const label=/^[0-9]{3,7}$/.test(String(code))?' ('+code+')':'';
    hint.textContent='Cloudflare шалгалт дуусаагүй байна'+label+'. Доорх товчоор ижил захиалгаа үргэлжлүүлнэ үү.';
-   retry.hidden=false;
+   retry.hidden=false;reveal();
    return true;
   };
   // A stalled widget may never invoke a callback. Offer a user-initiated retry.
@@ -41,6 +43,20 @@ export function createQpayChallenge(siteKey,api,dom=document,world=window){
   try{
    const engine=await load();if(stamp!==version)return;
    widget=engine.render(holder,{sitekey:siteKey,action:'qpay_begin',theme:'auto',size:'flexible',retry:'never',
+    'before-interactive-callback':()=>{
+     if(stamp!==version)return;
+     clearTimeout(watchdog);retry.hidden=true;hint.textContent=waiting;
+     if(world.requestAnimationFrame)world.requestAnimationFrame(reveal);else reveal();
+     watchdog=setTimeout(()=>{
+      if(stamp!==version)return;
+      hint.textContent=waiting+' Нүд харагдахгүй бол шалгалтыг дахин нээнэ үү.';retry.hidden=false;
+     },25000);
+    },
+    'after-interactive-callback':()=>{
+     if(stamp!==version)return;
+     clearTimeout(watchdog);retry.hidden=true;hint.textContent='Баталгаажуулалтын хариуг хүлээж байна…';
+     watchdog=setTimeout(()=>fail(),25000);
+    },
     callback:token=>{
      if(stamp!==version||!callback)return;
      if(typeof token!=='string'||!token||token.length>2048){fail();return;}

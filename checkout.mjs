@@ -1,5 +1,5 @@
 import * as qConfig from './qpay-config.mjs?v=8640b8f';
-import { createQpayChallenge } from './qpay-turnstile.mjs?v=watch3';
+import { createQpayChallenge } from './qpay-turnstile.mjs?v=watch4';
 const { QPAY_PREVIEW_API, QPAY_TURNSTILE_SITE_KEY, QPAY_NEW_CHECKOUT_ENABLED=false }=qConfig;
 const openQpayCheckout=!!(QPAY_PREVIEW_API&&QPAY_TURNSTILE_SITE_KEY&&QPAY_NEW_CHECKOUT_ENABLED);
 const policyNotice=document.getElementById('qpay-policy-state');
@@ -412,7 +412,7 @@ qb.onclick=async()=>{
   }
  if(err.reason==='admission_required'){
    if(qChallenge&&!triedProof){qStartNote.textContent='QR үүсгэхийн өмнө доорх аюулгүй байдлын шалгалтыг дуусгана уу.';setTimeout(()=>{if(dialog.open&&!busy)requestChallenge(qChooser,false);},0);}
-   else qStartNote.textContent=qMayUseBank?'Шалгалт баталгаажаагүй. QPay нэхэмжлэх үүсээгүй. Дахин оролдох эсвэл банкны шилжүүлгийг сонгож болно.':'Шалгалт баталгаажаагүй тул QR гараагүй. Дахин мөнгө шилжүүлэхгүйгээр энэ захиалгын төлөвийг шалгана уу.';
+   else qStartNote.textContent=qMayUseBank?'Cloudflare шалгалт баталгаажаагүй эсвэл хүсэлтийн хязгаарт хүрсэн байна. QR үүсээгүй. Түр хүлээгээд дахин оролдоно уу.':'Шалгалт баталгаажаагүй тул QR гараагүй. Дахин мөнгө шилжүүлэхгүйгээр энэ захиалгын төлөвийг шалгана уу.';
   }
  }
  finally{busy=false;qb.disabled=false;submit.disabled=!!qSession&&!qMayUseBank;planSelect.disabled=!!qSession;}
