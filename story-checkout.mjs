@@ -9,7 +9,10 @@ export function recovery(s){return location.origin+location.pathname+'#story-che
 export function gift(s,j){if(j.status!=='paid'||!j.ready)throw Error('Төлбөр баталгаажаагүй.');return location.origin+location.pathname+'#story-gift='+s.share+'.'+s.key}
 export function submit(s,f){return request('/garden/order',{token:s.token,share:s.share,cipher:s.cipher,tier:3,name:f.name,facebook:f.facebook,phone:f.phone,consent:f.consent===true})}
 export function status(s){return request('/garden/status',{token:s.token})}
-export async function receive(s){return unsealStory(await request('/garden/gift',{share:s.share},true),s.key)}
+export async function receive(s){return unsealStory(await request(s.qpay?'/garden/qpay/gift':'/garden/gift',{share:s.share},true),s.key)}
 
 export async function capability(){const j=await request('/garden/capabilities',{});return j.story===true&&j.amount===7900}
-export function parseHash(hash){const m=/^#story-(checkout|gift)=([a-f0-9]{64})\.([A-Za-z0-9_-]{43}|[a-f0-9]{64})(?:\.([A-Za-z0-9_-]{43}))?$/.exec(hash);if(!m)return null;if(m[1]==='checkout'&&m[4]&&/^[a-f0-9]{64}$/.test(m[3]))return {type:'checkout',token:m[2],share:m[3],key:m[4]};if(m[1]==='gift'&&!m[4]&&m[3].length===43)return {type:'gift',share:m[2],key:m[3]};return null}
+export function parseHash(hash){
+ const q=/^#story-qgift=([a-f0-9]{64})[.]([A-Za-z0-9_-]{43})$/.exec(hash);
+ if(q)return {type:'gift',qpay:true,share:q[1],key:q[2]};
+ const m=/^#story-(checkout|gift)=([a-f0-9]{64})\.([A-Za-z0-9_-]{43}|[a-f0-9]{64})(?:\.([A-Za-z0-9_-]{43}))?$/.exec(hash);if(!m)return null;if(m[1]==='checkout'&&m[4]&&/^[a-f0-9]{64}$/.test(m[3]))return {type:'checkout',token:m[2],share:m[3],key:m[4]};if(m[1]==='gift'&&!m[4]&&m[3].length===43)return {type:'gift',share:m[2],key:m[3]};return null}

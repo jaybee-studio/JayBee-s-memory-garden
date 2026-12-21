@@ -3,7 +3,7 @@
 const URL='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 export function createQpayChallenge(siteKey,api,dom=document,world=window){
  if(!api||typeof siteKey!=='string'||!/^[A-Za-z0-9_-]{10,128}$/.test(siteKey))return null;
- let loading=null,version=0,widget=null,callback=null;
+ let watchdog=null,loading=null,version=0,widget=null,callback=null;
  const box=dom.createElement('div'),holder=dom.createElement('div'),hint=dom.createElement('p'),retry=dom.createElement('button');
  box.hidden=true;box.className='qpayGuardHidden qpayChallenge';box.tabIndex=-1;box.style.margin='12px 0';hint.setAttribute('role','status');
  retry.type='button';retry.className='btn';retry.hidden=true;retry.classList.add('qpayGuardHidden');retry.textContent='Шалгалтыг дахин нээх';
@@ -21,24 +21,34 @@ export function createQpayChallenge(siteKey,api,dom=document,world=window){
   return loading;
  }
  function remove(){
-  version++;
+  clearTimeout(watchdog);version++;
   if(widget!==null){try{world.turnstile?.remove(widget);}catch{}widget=null;}
   holder.replaceChildren();
  }
  function hide(){remove();box.hidden=true;callback=null;}
  async function start(){
   remove();const stamp=version;box.hidden=false;retry.hidden=true;hint.textContent='Төлбөр үүсгэх аюулгүй байдлын шалгалт…';
-  const fail=()=>{if(stamp!==version)return;hint.textContent='Шалгалт дуусаагүй байна. Дахин нээж оролдоно уу. Төлбөр үүсээгүй.';retry.hidden=false;};
+  const fail=code=>{
+   if(stamp!==version)return;
+   clearTimeout(watchdog);
+   const label=/^[0-9]{3,7}$/.test(String(code))?' ('+code+')':'';
+   hint.textContent='Cloudflare шалгалт дуусаагүй байна'+label+'. Доорх товчоор ижил захиалгаа үргэлжлүүлнэ үү.';
+   retry.hidden=false;
+   return true;
+  };
+  // A stalled widget may never invoke a callback. Offer a user-initiated retry.
+  watchdog=setTimeout(()=>fail(),25000);
   try{
    const engine=await load();if(stamp!==version)return;
    widget=engine.render(holder,{sitekey:siteKey,action:'qpay_begin',theme:'auto',size:'flexible',retry:'never',
     callback:token=>{
-     if(stamp!==version||typeof token!=='string'||!token||token.length>2048||!callback)return;
+     if(stamp!==version||!callback)return;
+     if(typeof token!=='string'||!token||token.length>2048){fail();return;}
      const next=callback;callback=null;hide();next(token);
     },'expired-callback':fail,'timeout-callback':fail,'error-callback':fail,
    });
   }catch{fail();}
  }
  retry.onclick=()=>{if(callback)void start();};
- return {show(parent,then){if(!parent?.isConnected)return;const button=parent.querySelector(':scope > button');if(button)parent.insertBefore(box,button);else parent.append(box);callback=then;void start();box.scrollIntoView({block:'nearest'});},hide,focus(){box.scrollIntoView({block:'nearest'});box.focus({preventScroll:true});},get visible(){return !box.hidden;}};
+ return {show(parent,then){if(!parent?.isConnected)return;const button=parent.querySelector(':scope > button');if(button)parent.insertBefore(box,button);else parent.append(box);callback=then;void start();box.scrollIntoView({block:'nearest'});},hide,focus(){if(!retry.hidden){retry.focus();return;}box.scrollIntoView({block:'nearest'});box.focus({preventScroll:true});},get visible(){return !box.hidden;}};
 }
