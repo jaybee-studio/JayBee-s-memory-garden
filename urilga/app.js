@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), form=$('form'),f=form.elements,card=$('article'),modal=$('dialog'),body=$('#body')
-import {fabrics} from './fabric.js'
+import {fabrics} from './fabric.js?v=4'
 const paint=fabrics($('.tone'))
 let design=1,tone=''
 function video(){

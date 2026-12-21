@@ -4,12 +4,16 @@ const clamp=x=>Math.max(0,Math.min(1,x))
 function protectedArea(panel,x,y){
  if(panel===0){
   const dx=x-147-.13*(y-320)
-  return (y>=240&&y<=710&&Math.abs(dx)<82) || Math.hypot(x-367,y-645)<49
+  return (y+.13*(x-147)>=260&&y+.13*(x-147)<=676&&Math.abs(dx)<72) || Math.hypot(x-367,y-645)<44&&x<390
  }
  if(panel===1){
-  return Math.abs(x-251-.16*(y-200))<91&&y<282&&y>114 ||
-   Math.abs(x-375+.13*(y-659))<108&&y>564&&y<778 ||
-   Math.hypot(x-413,y-454)<58
+  const topX=x-251-.16*(y-200),topY=y+.16*(x-251)
+  const lowerX=x-375+.13*(y-659),lowerY=y-.13*(x-375)
+  const seal=Math.hypot(x-424,y-790)<65
+  const bow=x<303&&y>590+(x-206)*.85
+  return Math.abs(topX)<88&&topY>122&&y<270-.12*(x-200)&&x<335-.82*(y-196) ||
+   Math.abs(lowerX)<102&&lowerY>573&&lowerY<768&&!seal&&!bow ||
+   Math.hypot(x-413,y-454)<55
  }
  return Math.hypot(x-280,y-176)<49 || (x>349&&x<496&&y>232&&y<374) ||
    (x<142&&y>645&&y<930)
