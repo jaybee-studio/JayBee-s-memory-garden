@@ -32,7 +32,12 @@ section:has(#music:not([hidden])){position:static}
 #music:not(.big){margin:10px auto}
 #music .row button{font-size:13px}
 #music:not([hidden])+p{display:none}
-#music.big:before{content:'Жижигрүүлэхэд YouTube түр зогсоно';display:block;font-size:14px;color:#ffdfae;margin:4px 0 10px}
+#music:not(.big){position:fixed;right:8px;bottom:max(8px,env(safe-area-inset-bottom));width:min(240px,96vw);padding:5px;margin:0;z-index:30}
+#music:not(.big).top{bottom:auto;top:max(8px,env(safe-area-inset-top))}
+#music:not(.big) .row{gap:4px;margin-top:5px}
+#music:not(.big) .row button{padding:9px 4px}
+#music #move{flex:0 0 38px}
+#music.big:before{content:'Жижигрүүлбэл дуу үргэлжилнэ. Нуувал түр зогсоно.';display:block;font-size:14px;color:#ffdfae;margin:4px 0 10px}
 
 article>#photos{inset:0;translate:none;width:100%;height:100%;pointer-events:none}
 .paper,.paper small,.more{color:var(--ink,#641a22)}
@@ -57,8 +62,8 @@ article>#photos{inset:0;translate:none;width:100%;height:100%;pointer-events:non
 <div class="extra"></div><div class="stamp">2027</div></article>
 <aside id="music" hidden aria-label="YouTube тоглуулагч">
 <div id="track"></div>
-<a target="_blank" rel="noopener" id="youtube">YouTube дээр сонсох ↗</a>
-<div class="row"><button id="size">Жижигрүүлэх</button><button id="stop">■ Зогсоох</button></div>
+<a target="_blank" rel="noopener" id="youtube">YouTube-д тусад нь нээх ↗</a>
+<div class="row"><button id="size">Жижигрүүлэх</button><button id="move" hidden>↑</button><button id="stop" title="Дууг түр зогсоож нуух">Нуух</button></div>
 </aside>
 <p>Пянз дээр дарж дуугаа сонсоорой.</p><button hidden id="back">← Засварлах</button></section>
 <form><h1>Шинэ жилийн урилга</h1><div class="price"><s>5,000₮</s> &nbsp;2,500₮ &nbsp;<strong>−50%</strong></div>
@@ -66,16 +71,16 @@ article>#photos{inset:0;translate:none;width:100%;height:100%;pointer-events:non
 <label>Даавуу, туузны өнгө</label><div class="row colors"><input type="color" aria-label="Өөр өнгө сонгох" value="#932641"></div>
 <label for="ink">Бичвэрийн өнгө</label>
 <div id="inks" class="row"><input type="color" id="ink" value="#641a22"><button type="button" id="resetInk">Эх өнгө</button></div>
-<small>Бичвэрийн өнгийг дэвсгэрт тохируулж цайруулж эсвэл бараан болгоно.</small><div id="slots"></div><p id="photoStatus" role="status"></p>
+<small>Сонгосон өнгө урилгын бүх бичвэрт ижил харагдана.</small><div id="slots"></div><p id="photoStatus" role="status"></p>
 <label>Гарчиг<input name="heading" required maxlength="32" value="Шинэ жилийн баяр"></label>
 <label>Уригч<input name="sender" maxlength="36" required value="Батын гэр бүл"></label>
 <label>Огноо, цаг<input type="datetime-local" name="time" required value="2026-12-31T19:00"></label>
 <label>Байршил<input name="venue" required maxlength="70" value="Эрдэнэт хот"></label>
 <label>Урилгын үг, нэмэлт мэдээлэл<textarea name="message" rows="4" maxlength="450" required>Он солигдох мөчийг хамтдаа угтаж, инээд хөөрөөр дүүрэн нэгэн үдшийг өнгөрүүлэхийг урьж байна. Таныг гэр бүлийн хамт хүрэлцэн ирэхийг хүсье.</textarea></label>
-<label>Дуугаа сонгоорой<select name="song"><option value="winter">Өвлийн хонх · дэлгэцгүй ая</option><option value="E8gmARGvPlI">Wham! — Last Christmas</option><option value="3CWJNqyub3o">Jingle Bells — Love to Sing</option><option value="yXQViqx6GMY">Mariah Carey — All I Want for Christmas Is You</option><option value="">Өөр дууны холбоос оруулах</option></select></label>
+<label>Дуугаа сонгоорой<select name="song"><option value="iKBRhf5A1KU">Шинэ жилийн 12 дуу — DSM Mongolia</option><option value="ZMVNeWNZpFc">Emotion — Шинэ жилийн дуу</option><option value="3Uo0JAUWijM">ABBA — Happy New Year</option><option value="E8gmARGvPlI">Wham! — Last Christmas</option><option value="yXQViqx6GMY">Mariah Carey — All I Want for Christmas Is You</option><option value="">Өөр дууны холбоос оруулах</option></select></label>
 <small id="songHint"></small><label hidden id="custom"><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=шинэ+жилийн+дуу">YouTube дээр хайх ↗</a><input name="url" placeholder="YouTube холбоосоо энд оруулна уу"></label>
 <div class="row"><button type="button" id="listen">♫ Сонсох</button><button type="button" id="preview">Урьдчилж харах</button></div>
 <button class="primary">QPay-ээр төлөх · 2,500₮</button>
 <small>Төлбөр баталгаажсаны дараа урилгын холбоосоо хуулж зочдодоо илгээгээрэй. Холбоосыг авсан хүн бүр урилгыг үзнэ.</small><p><button type="button" id="manual">Чатаар захиалах</button></p><p id="error" role="alert"></p></form></main>
 <dialog><div id="body"></div><button id="close">Хаах</button></dialog>
-<script type="module" src="app.js?v=personal6"></script></html>
+<script type="module" src="app.js?v=personal7"></script></html>
