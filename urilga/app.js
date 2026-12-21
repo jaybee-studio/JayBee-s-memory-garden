@@ -48,11 +48,40 @@ $('.more').onclick=()=>{
  body.querySelector('b').textContent=f.sender.value
  modal.showModal()
 }
-$('.play').onclick=$('#listen').onclick=()=>{
+const music=$('#music'),track=$('#track'),size=$('#size')
+let opener
+function expandMusic(big){
+ music.classList.toggle('big',big)
+ size.textContent=big?'Хаах':'Томруулах'
+ size.setAttribute('aria-expanded',String(big))
+ if(big)size.focus({preventScroll:true})
+ else opener?.focus({preventScroll:true})
+}
+size.onclick=()=>expandMusic(!music.classList.contains('big'))
+$('#stop').onclick=()=>{
+ music.hidden=true
+ track.replaceChildren()
+ expandMusic(false)
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!modal.open&&music.classList.contains('big'))expandMusic(false)
+})
+$('.play').onclick=$('#listen').onclick=e=>{
  const id=video()
  if(!id)return f.url.reportValidity()
- body.innerHTML='<iframe title="YouTube" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1"></iframe><p><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+id+'">YouTube дээр сонсох ↗</a></p>'
- modal.showModal()
+ opener=e.currentTarget
+ music.hidden=false
+ expandMusic(true)
+ // Keep the same iframe mounted while the invitation is being read.
+ if(track.firstChild?.dataset.song===id)return
+ const player=document.createElement('iframe')
+ player.title='YouTube'
+ player.dataset.song=id
+ player.allow='autoplay; encrypted-media; fullscreen'
+ player.referrerPolicy='strict-origin-when-cross-origin'
+ player.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&playsinline=1'
+ $('#youtube').href='https://www.youtube.com/watch?v='+id
+ track.replaceChildren(player)
 }
 $('#preview').onclick=()=>{
  if(!form.reportValidity())return

@@ -14,12 +14,25 @@ button,input,textarea,select{font:inherit;color:inherit;border-radius:10px;paddi
 .c .art{background-position:100% 0}.c .paper{--x:32%;--y:42%;width:40%;rotate:-6deg}.c .play{--x:51%;--y:18%}.c .more{--x:47%;--y:90%;color:#ffe6ba;rotate:0deg;font-size:5cqw}.c .extra{display:block;--x:68%;--y:64%;width:39%;line-height:1.4;overflow-wrap:anywhere}.c .stamp{display:block;--x:26%;--y:60%;font-size:5cqw}
 h1,h2{font:normal clamp(29px,4vw,42px)/1.15 Georgia;margin:8px 0}p,small{color:#dfcbbc}.paper small{color:inherit}.price{font-size:22px;color:#ffdaa4}s{font-size:16px;opacity:.65}strong{font-size:13px;padding:5px 9px;border-radius:18px;background:#802e34;color:white}label,legend{display:block;margin:16px 0 6px;color:#f4dec4;font-size:14px}input,textarea,select,.primary{display:block;width:100%;margin-top:5px;font-size:16px;color-scheme:dark}option{background:#301619}.primary{font-weight:bold;color:#421417;margin:16px 0}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row button{flex:1;font-size:14px;white-space:nowrap;padding:10px 6px}.colors button{flex:none;border-radius:50%;width:36px;height:36px;background:var(--c);border:3px solid #261416}.colors button[aria-pressed=true]{outline:2px solid #f2cf9f}.colors input{width:43px;height:38px;padding:3px;margin:0}dialog{background:#2b1418;border:1px solid #bc9062;color:inherit;width:min(92%,530px);border-radius:18px;text-align:center;overflow-wrap:anywhere}dialog::backdrop{background:#090304ce}iframe{width:100%;aspect-ratio:16/9;min-height:201px;border:none}#note{white-space:pre-wrap}.guest main{display:block}.guest form,.guest header,.guest section>p{display:none}.guest article{width:min(100%,55vh);margin:1vh auto}.guest section{position:static}#back{margin:12px} [hidden]{display:none!important}
 @media(max-width:740px){main{display:flex;flex-direction:column;gap:12px}section,form{width:100%;position:static}article{width:min(100%,42vh)}header{padding:14px 0;font-size:13px}section p{margin:8px 0}h1{font-size:28px}}
+
+#music{width:min(100%,360px);background:#28151a;border:1px solid #b68456;border-radius:14px;padding:9px;margin:14px auto;box-shadow:0 10px 36px #0006}
+#music iframe{display:block;border-radius:7px}
+#music .row{margin-top:9px}
+#music.big{position:fixed;inset:0;margin:auto;height:fit-content;max-height:95dvh;overflow:auto;width:min(94vw,550px);z-index:10;box-shadow:0 0 0 150vmax #090304d9}
+#music:not(.big) a{display:none}
+#music a{display:block;padding:8px}
+section:has(#music:not([hidden])){position:static}
 </style>
 <header><a href="/">← ДУРСАМЖ</a><span>✧ &nbsp; 2027</span></header>
 <main><section><article class="b"><div class="art"></div><div class="tone"></div>
 <div class="paper"><small>УРИЛГА</small><i id="title"></i><span id="host"></span><b id="date"></b><span id="place"></span></div>
 <button class="play" aria-label="Дуу сонсох">▶</button><button class="more">Дэлгэрэнгүй</button>
 <div class="extra"></div><div class="stamp">2027</div></article>
+<aside id="music" hidden aria-label="YouTube тоглуулагч">
+<div id="track"></div>
+<a target="_blank" rel="noopener" id="youtube">YouTube дээр сонсох ↗</a>
+<div class="row"><button id="size">Хаах</button><button id="stop">■ Зогсоох</button></div>
+</aside>
 <p>Пянз дээр дарж дуугаа сонсоорой.</p><button hidden id="back">← Засварлах</button></section>
 <form><h1>Шинэ жилийн урилга</h1><div class="price"><s>5,000₮</s> &nbsp;2,500₮ &nbsp;<strong>−50%</strong></div>
 <label>Загвараа сонгоорой</label><div class="row designs"><button type="button">Гэр бүл</button><button type="button">Лааны гэрэл</button><button type="button">Алтан хонх</button></div>
@@ -35,4 +48,4 @@ h1,h2{font:normal clamp(29px,4vw,42px)/1.15 Georgia;margin:8px 0}p,small{color:#
 <button class="primary">QPay-ээр төлөх · 2,500₮</button>
 <small>Төлбөр баталгаажсаны дараа урилгын холбоосоо хуулж зочдодоо илгээгээрэй. Холбоосыг авсан хүн бүр урилгыг үзнэ.</small><p><button type="button" id="manual">Чатаар захиалах</button></p><p id="error" role="alert"></p></form></main>
 <dialog><div id="body"></div><button id="close">Хаах</button></dialog>
-<script type="module" src="app.js"></script></html>
+<script type="module" src="app.js?v=music2"></script></html>
