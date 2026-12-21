@@ -5,7 +5,7 @@ const openQpayCheckout=!!(QPAY_PREVIEW_API&&QPAY_TURNSTILE_SITE_KEY&&QPAY_NEW_CH
 const policyNotice=document.getElementById('qpay-policy-state');
 if(openQpayCheckout&&policyNotice)policyNotice.textContent='QPay-ээр шинэ захиалга авах үед банкны шилжүүлэг тусдаа сонголт хэвээр байна.';
 import { QPAY_BANK_LABEL, QPAY_CONSENT_VERSION, QPAY_PREMIUM_PLANS } from './qpay-terms.mjs';
-import { loadDraft, saveDraft, qpayCall } from './qpay-draft.mjs';
+import { loadDraft, saveDraft, qpayCall } from './qpay-draft.mjs?v=timeout2';
 import {rememberOrder,mountOrderLookup} from './order-recovery.mjs';
 import {seal,unseal} from './gift-crypto.mjs';
 const $=id=>document.getElementById(id),dialog=$('mgOrder'),form=$('mgOrderForm'),submit=$('mgOrderSubmit'),status=$('mgOrderStatus'),pay=$('mgPayment');
@@ -360,7 +360,7 @@ qb.onclick=async()=>{
  if(session){qStartNote.textContent='Банкны захиалга эхэлсэн байна. Давхар төлөхгүйгээр төлөвөө шалгана уу.';return;}
  if(busy||!openQpayCheckout||!selected||!model||model.tier!==selected.tier){if(!busy&&QPAY_PREVIEW_API)qStartNote.textContent='Эхлээд өөрийн зургаар цэцэрлэгээ үүсгэнэ үү.';return;}
  const f=new FormData(form);if(!qConsent.checked||f.get('website')){qStartNote.textContent='Үргэлжлүүлэхийн тулд зөвшөөрлөө тэмдэглэнэ үү.';return;}
- if(!receiptEmailStart&&!readReceiptEmail())return;
+ if(!readReceiptEmail())return;
  busy=true;qb.disabled=true;submit.disabled=true;planSelect.disabled=true;
  qStartNote.textContent=qProof?'Шалгалт дууслаа. QR үүсгэж байна…':'Захиалгыг бэлтгэж байна…';
  let triedProof=false,qPreviouslySafe=false;
@@ -383,6 +383,7 @@ qb.onclick=async()=>{
   if(safelyRejected)qMayUseBank=true;
   if(safelyRejected&&['capacity_unreserved','receipt_email_unavailable','receipt_email_required'].includes(err.reason)&&qSession){const token=qSession.token;qSession=null;sessionDraft=null;history.replaceState(null,'',location.pathname+location.search);await saveDraft(token,null).catch(()=>{});manual.open=true;}
   qStartNote.textContent=err.message||'Захиалгыг түр эхлүүлж чадсангүй.';
+  if(safelyRejected){receiptEmailStart=null;qChallenge?.hide();qProof=null;if(!qSession){qStartNote.textContent=err.message+' Банкны шилжүүлгээр захиалах хэсгийг доор нээлээ.';qStartNote.scrollIntoView({block:'nearest'});}}
   if(qSession&&(!err.reason||err.status>=500)&&!['new_sales_paused','receipt_email_unavailable','capacity_reserved'].includes(err.reason)){
    qStartNote.textContent='Нэхэмжлэх үүссэн эсэхийг шалгаж байна…';
    try{const saved=await qpayCall(QPAY_PREVIEW_API,'status',{token:qSession.token});renderQ(saved);void qPoll(++qSeq);return;}
