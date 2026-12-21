@@ -189,6 +189,7 @@ const decode64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const readQDraft=async()=>sessionDraft||await loadDraft(qSession.token).catch(()=>null);
 function qInfo(text){$('mgPayState').textContent=text;}
 function renderQ(j){
+ if(j.tier===4)$('mgOrderTitle').textContent='Шинэ жилийн урилга';
  qChallenge?.hide();resumeDraftMode=false;qProof=null;qRetryProof.hidden=true;latestQ=j;dialog.classList.add('qpayFocused');form.hidden=true;qChooser.hidden=true;manual.hidden=true;$('mgTryPhotos').hidden=true;pay.hidden=false;qr.hidden=false;
  pay.querySelector('h3').textContent=j.ready?(j.tier===4?'Урилгын холбоос':'Бэлгийн линк'):j.status==='paid'?'Бэлгээ бэлдэх':'QPay төлбөр';$('mgBankDetails').hidden=true;$('mgCopyPay').hidden=true;gift.hidden=true;openGift.hidden=true;recovery.hidden=true;
  rememberOrder(j.code,recoveryQ());
@@ -273,7 +274,7 @@ async function qPoll(id){
      qChooser.querySelector('[data-qpay-package]').textContent=d.tier===4?'Шинэ жилийн урилга · 2,500₮':d.tier===3?'Бидний түүх · 7,900₮':names[d.tier]||'Захиалгаа үргэлжлүүлэх';
      qConsent.closest('label').hidden=d.tier!==3&&d.tier!==4;
      qConsent.checked=false;
-     if(d.tier===4){qStartNote.textContent='Төлбөр хийсний дараа энд буцаж ирээд урилгын холбоосоо хуулна уу.';return;}
+     if(d.tier===4){$('mgOrderTitle').textContent='Шинэ жилийн урилга';qStartNote.textContent='Төлбөр хийсний дараа энд буцаж ирээд урилгын холбоосоо хуулна уу.';return;}
      if(d.tier===3){qStartNote.textContent='Төлбөрийн дараа цомгоо илгээхийн тулд энэ хөтөч рүү буцаж орно уу.';return;}
      qStartNote.textContent='Энэ захиалгаар QR хараахан үүсээгүй. И-баримтын хаягаа оруулаад үргэлжлүүлнэ үү.';return;
     }
