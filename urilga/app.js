@@ -17,11 +17,13 @@ function styleText(){
  const lum=parseInt(ink.slice(1,3),16)*.3+parseInt(ink.slice(3,5),16)*.59+parseInt(ink.slice(5),16)*.11
  if(ink){
   $('#ink').value=ink
-  card.style.setProperty('--ink',ink)
-  const c=lum>155?'#2e1312':'#fff3d6'
-  card.style.setProperty('--edge','0 0 2px '+c+',0 0 4px '+c)
+  const rgb=[1,3,5].map(i=>parseInt(ink.slice(i,i+2),16))
+  const adjust=(end,ratio)=>'rgb('+rgb.map(c=>Math.round(c+(end-c)*ratio)).join(',')+')'
+  card.style.setProperty('--ink',lum>128?adjust(0,1-115/lum):ink)
+  card.style.setProperty('--lightInk',lum<188?adjust(255,(204-lum)/(255-lum)):ink)
+
  }else{
-  card.style.removeProperty('--ink');card.style.removeProperty('--edge')
+  card.style.removeProperty('--ink');card.style.removeProperty('--lightInk')
   $('#ink').value='#641a22'
  }
  document.querySelectorAll('[data-ink]').forEach(b=>b.setAttribute('aria-pressed',ink===b.dataset.ink))

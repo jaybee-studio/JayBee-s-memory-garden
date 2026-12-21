@@ -36,7 +36,7 @@ section:has(#music:not([hidden])){position:static}
 
 article>#photos{inset:0;translate:none;width:100%;height:100%;pointer-events:none}
 .paper,.paper small,.more{color:var(--ink,#641a22)}
-.paper,.more,.extra,.stamp{ text-shadow:var(--edge) }.extra,.stamp,.c .more{color:var(--ink,#ffe6ba)}
+.extra,.stamp,.c .more{color:var(--lightInk,#ffe6ba);text-shadow:0 1px 3px #160509}
 #inks input{padding:1px;width:38px;height:38px;margin:0}
 #inks button{border-radius:50%;width:34px;height:34px;flex:none;background:var(--swatch);border:1px solid #fff6}
 #inks button[aria-pressed=true]{outline:2px solid #ffda9a;outline-offset:2px}
@@ -66,7 +66,7 @@ article>#photos{inset:0;translate:none;width:100%;height:100%;pointer-events:non
 <label>Даавуу, туузны өнгө</label><div class="row colors"><input type="color" aria-label="Өөр өнгө сонгох" value="#932641"></div>
 <label for="ink">Бичвэрийн өнгө</label>
 <div id="inks" class="row"><input type="color" id="ink" value="#641a22"><button type="button" id="resetInk">Эх өнгө</button></div>
-<div id="slots"></div><p id="photoStatus" role="status"></p>
+<small>Бичвэрийн өнгийг дэвсгэрт тохируулж цайруулж эсвэл бараан болгоно.</small><div id="slots"></div><p id="photoStatus" role="status"></p>
 <label>Гарчиг<input name="heading" required maxlength="32" value="Шинэ жилийн баяр"></label>
 <label>Уригч<input name="sender" maxlength="36" required value="Батын гэр бүл"></label>
 <label>Огноо, цаг<input type="datetime-local" name="time" required value="2026-12-31T19:00"></label>
@@ -78,4 +78,4 @@ article>#photos{inset:0;translate:none;width:100%;height:100%;pointer-events:non
 <button class="primary">QPay-ээр төлөх · 2,500₮</button>
 <small>Төлбөр баталгаажсаны дараа урилгын холбоосоо хуулж зочдодоо илгээгээрэй. Холбоосыг авсан хүн бүр урилгыг үзнэ.</small><p><button type="button" id="manual">Чатаар захиалах</button></p><p id="error" role="alert"></p></form></main>
 <dialog><div id="body"></div><button id="close">Хаах</button></dialog>
-<script type="module" src="app.js?v=personal5"></script></html>
+<script type="module" src="app.js?v=personal6"></script></html>
