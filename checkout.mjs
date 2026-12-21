@@ -25,7 +25,7 @@ $('mgCopyBank').onclick=()=>copy('MN940005005127186484',$('mgCopyBank'));$('mgCo
 function show(j){dialog.classList.remove('qpayFocused');rememberOrder(j.code,recoveryLink());pay.hidden=false;$('mgPaySummary').textContent='Гүйлгээний утга: '+j.code+' · '+j.amount.toLocaleString('mn-MN')+'₮';$('mgBankDetails').hidden=j.status!=='pending'||!j.notified;$('mgCopyPay').hidden=j.status!=='pending'||!j.notified;gift.hidden=!(j.status==='paid'&&j.ready);openGift.hidden=gift.hidden;if(!gift.hidden)openGift.href=link();terminal=j.status==='expired'||(j.status==='paid'&&j.ready);recovery.hidden=false;$('mgPayState').textContent=j.status==='expired'?'Хугацаа дууссан. Мөнгө шилжүүлэхээс өмнө холбоо барина уу.':j.status==='paid'?(j.ready?'Төлбөр баталгаажлаа. Бэлгийн холбоос бэлэн.':'Төлбөр баталгаажлаа. Бүтээлийг бэлтгэж байна…'):j.notified?'Төлбөр хүлээгдэж байна. Баталгаажмагц автоматаар шинэчлэгдэнэ.':'Захиалга бүрэн бүртгэгдээгүй. Мөнгө шилжүүлэхгүй.';}
 async function poll(id){if(id!==pollId||!dialog.open||!session)return;try{const j=await call('/garden/status',{token:session.token});if(id!==pollId)return;session.code=j.code;show(j);if(j.status==='expired'||j.ready)return}catch{if(id===pollId){$('mgBankDetails').hidden=true;$('mgCopyPay').hidden=true;$('mgPayState').textContent='Төлөв шалгах холболт түр тасарлаа. Одоогоор мөнгө шилжүүлэхгүй.'}}if(id===pollId)setTimeout(()=>poll(id),5000)}
 window.openMemoryOrder=(name,price,theme,m=null)=>{if(busy)return;if(qSession){if(!dialog.open)dialog.showModal();void qPoll(++qSeq);return}if(session&&!terminal&&location.hash.startsWith('#checkout=')){if(!dialog.open)dialog.showModal();poll(++pollId);return}if(terminal){history.replaceState(null,'',location.pathname+location.search);terminal=false}pollId++;selected={tier:names.indexOf(name),name,price,theme};model=m;session=null;cipher=null;form.reset();form.hidden=false;pay.hidden=true;gift.hidden=true;openGift.hidden=true;recovery.hidden=true;submit.disabled=false;status.textContent='';prepareQPurchase();$('mgPackage').textContent=name+' · '+theme;$('mgPrice').textContent=price;dialog.showModal()};
-$('mgOrderClose').onclick=()=>{if(!busy){pollId++;qSeq++;qChallenge?.hide();qProof=null;dialog.close()}};dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();else {pollId++;qSeq++;qChallenge?.hide();qProof=null;}});
+$('mgOrderClose').onclick=()=>{if(!busy){if(warnPendingDelivery()&&!confirm('Бэлэг хараахан бэлэн болоогүй. Захиалгын холбоосоо хадгалсан бол энэ хөтчөөс үргэлжлүүлж болно. Хаах уу?'))return;pollId++;qSeq++;qChallenge?.hide();qProof=null;dialog.close()}};dialog.addEventListener('cancel',e=>{if(busy||warnPendingDelivery())e.preventDefault();else {pollId++;qSeq++;qChallenge?.hide();qProof=null;}});
 $('mgTryPhotos').onclick=()=>{if(busy)return;dialog.close();const f=$('builderForm');f.elements.tier.value=String(Math.max(0,selected.tier));f.elements.tier.onchange?.();f.scrollIntoView({behavior:'smooth'})};
 async function compress(m,key){for(const [size,quality] of [[1200,.76],[900,.65],[640,.55],[480,.43],[360,.35]]){const memories=[];for(const item of m.memories){const img=new Image();img.src=item.imageUrl;await img.decode();const scale=Math.min(1,size/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);memories.push({...item,imageUrl:canvas.toDataURL('image/jpeg',quality)})}const result=await seal({...m,memories},key);if(result.bytes.size<=4800000)return result}throw Error('Зургийн нийт хэмжээ хэтэрлээ. Зургаа цөөлнө үү.')}
 const qChallenge=createQpayChallenge(QPAY_TURNSTILE_SITE_KEY,QPAY_PREVIEW_API);
@@ -284,6 +284,7 @@ async function qPoll(id){
    receiptEmailStart=null;receiptEmail.value='';receiptEmailConfirm.value='';
    renderQ(j);
    if(j.status==='paid'&&!j.ready){
+   qInfo('Төлбөр баталгаажлаа. Бэлгийг хадгалж дуустал цонхоо нээлттэй байлгана уу. Дахин бүү төл.');
    const d=await readQDraft();
    if(id!==qSeq)return;
    if(!d?.cipher){
@@ -304,12 +305,27 @@ async function qPoll(id){
   if(j.ready||j.status==='expired')return;
  }catch(err){
   if(id===qSeq){
-   qInfo(err.message);
+   qInfo(latestQ?.status==='paid'&&!latestQ.ready?'Төлбөр баталгаажсан. Дахин бүү төл. Бэлгээ хадгалахад саатал гарлаа. '+err.message:err.message);
    if(['new_sales_paused','receipt_email_unavailable','receipt_email_required','capacity_unreserved','capacity_reserved','order_reconciled','consent_required'].includes(err.reason)){receiptEmailStart=null;return;}
    if(err.reason==='admission_required'){if(triedProof){if(qChallenge)qRetryProof.hidden=false;}else requestChallenge(pay,true);return;}
   }
  }
- if(id===qSeq)setTimeout(()=>qPoll(id),5000);
+ if(id===qSeq)scheduleStatus(id);
+}
+let statusTimer=null,backgroundId=null;
+function scheduleStatus(id){
+ clearTimeout(statusTimer);
+ if(document.hidden){backgroundId=id;return;}
+ backgroundId=null;
+ statusTimer=setTimeout(()=>{if(document.hidden){backgroundId=id;return;}void qPoll(id)},5000);
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)return;
+ if(backgroundId===qSeq&&dialog.open&&qSession){backgroundId=null;void qPoll(qSeq);}
+});
+function warnPendingDelivery(){
+ return !!(qSession&&dialog.open&&latestQ?.status==='paid'&&!latestQ.ready);
+
 }
 fallback.onsubmit=async e=>{
  e.preventDefault();if(busy||!recoveredModel||latestQ?.status!=='paid'||latestQ.ready||!qSession)return;
