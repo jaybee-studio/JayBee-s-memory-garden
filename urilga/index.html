@@ -54,13 +54,14 @@ article>#photos{inset:0;translate:none;width:100%;height:100%;pointer-events:non
 .slot button{padding:3px 12px;margin-bottom:6px}
 #photoStatus:empty{display:none}
 #photoStatus{color:#ffc991}
+#mp3::file-selector-button{background:#ffdfae;color:#36141a;border:0;border-radius:8px;padding:10px;margin-right:8px}#songHint,#fileStatus{display:block;margin-top:8px;line-height:1.5}#audioNotice{color:#ffdfae}#own{padding:0 14px 4px;border-radius:12px;background:#ffffff0b;overflow:auto;font-size:14px}
 </style>
 <header><a href="/">← ДУРСАМЖ</a><span>✧ &nbsp; 2027</span></header>
 <main><section><article class="b"><div class="art"></div><canvas class="tone" width="543" height="965" aria-hidden="true" hidden></canvas><svg id="photos" viewBox="0 0 543 965" aria-hidden="true"></svg>
 <div class="paper"><small>УРИЛГА</small><i id="title"></i><span id="host"></span><b id="date"></b><span id="place"></span></div>
 <button class="play" aria-label="Дуу сонсох">▶</button><button class="more">Дэлгэрэнгүй</button>
 <div class="extra"></div><div class="stamp">2027</div></article>
-<aside id="music" hidden aria-label="YouTube тоглуулагч">
+<div id="audioNotice" role="status"></div><aside id="music" hidden aria-label="YouTube тоглуулагч">
 <div id="track"></div>
 <a target="_blank" rel="noopener" id="youtube">YouTube-д тусад нь нээх ↗</a>
 <div class="row"><button id="size">Жижигрүүлэх</button><button id="move" hidden>↑</button><button id="stop" title="Дууг түр зогсоож нуух">Нуух</button></div>
@@ -77,10 +78,11 @@ article>#photos{inset:0;translate:none;width:100%;height:100%;pointer-events:non
 <label>Огноо, цаг<input type="datetime-local" name="time" required value="2026-12-31T19:00"></label>
 <label>Байршил<input name="venue" required maxlength="70" value="Эрдэнэт хот"></label>
 <label>Урилгын үг, нэмэлт мэдээлэл<textarea name="message" rows="4" maxlength="450" required>Он солигдох мөчийг хамтдаа угтаж, инээд хөөрөөр дүүрэн нэгэн үдшийг өнгөрүүлэхийг урьж байна. Таныг гэр бүлийн хамт хүрэлцэн ирэхийг хүсье.</textarea></label>
-<label>Дуугаа сонгоорой<select name="song"><option value="iKBRhf5A1KU">Шинэ жилийн 12 дуу — DSM Mongolia</option><option value="ZMVNeWNZpFc">Emotion — Шинэ жилийн дуу</option><option value="3Uo0JAUWijM">ABBA — Happy New Year</option><option value="E8gmARGvPlI">Wham! — Last Christmas</option><option value="yXQViqx6GMY">Mariah Carey — All I Want for Christmas Is You</option><option value="">Өөр дууны холбоос оруулах</option></select></label>
+<label>Дуугаа сонгоорой<select name="song"><optgroup label="MP3 · Цонхгүй сонсох"><option value="jingle">Jingle Bells · Хөгжилтэй</option><option value="silent">Silent Night · Тайван</option><option value="deck">Deck the Halls · Баярын</option><option value="upload">Өөрийн MP3 файл оруулах</option></optgroup><optgroup label="YouTube · Дүрстэй"><option value="iKBRhf5A1KU">Шинэ жилийн 12 дуу — DSM Mongolia</option><option value="ZMVNeWNZpFc">Emotion — Шинэ жилийн дуу</option><option value="3Uo0JAUWijM">ABBA — Happy New Year</option><option value="E8gmARGvPlI">Wham! — Last Christmas</option><option value="yXQViqx6GMY">Mariah Carey — All I Want for Christmas Is You</option><option value="">Өөр дууны холбоос оруулах</option></optgroup></select></label>
+<div id="own" hidden><label>MP3 файл · 3.5 МБ хүртэл<input id="mp3" type="file" accept=".mp3,audio/mpeg"></label><small id="fileStatus" role="status"></small><p>Зөвхөн ашиглах эрхтэй дуугаа оруулна уу. Урилгын холбоостой хүн бүр сонсох боломжтой.</p></div>
 <small id="songHint"></small><label hidden id="custom"><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=шинэ+жилийн+дуу">YouTube дээр хайх ↗</a><input name="url" placeholder="YouTube холбоосоо энд оруулна уу"></label>
 <div class="row"><button type="button" id="listen">♫ Сонсох</button><button type="button" id="preview">Урьдчилж харах</button></div>
 <button class="primary">QPay-ээр төлөх · 2,500₮</button>
 <small>Төлбөр баталгаажсаны дараа урилгын холбоосоо хуулж зочдодоо илгээгээрэй. Холбоосыг авсан хүн бүр урилгыг үзнэ.</small><p><button type="button" id="manual">Чатаар захиалах</button></p><p id="error" role="alert"></p></form></main>
 <dialog><div id="body"></div><button id="close">Хаах</button></dialog>
-<script type="module" src="app.js?v=personal7"></script></html>
+<script type="module" src="app.js?v=sound8"></script></html>

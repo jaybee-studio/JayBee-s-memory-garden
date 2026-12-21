@@ -248,7 +248,7 @@ function renderQ(j){
  }
  if(j.ready&&!j.giftExpired){
   if(j.giftExpiresAt){const until=document.createElement('p');until.textContent='Линк дуусах: '+new Date(j.giftExpiresAt).toLocaleString('mn-MN',{timeZone:'Asia/Ulaanbaatar'})+' (Улаанбаатарын цагаар)';qr.append(until);}
-  const a=document.createElement('a');a.className='btn primary';a.href=location.origin+(j.tier===4?'/urilga/#invite=':j.tier===3?'/story.html#story-qgift=':location.pathname+'#qpaygift=')+qSession.share+'.'+qSession.key;a.target='_blank';a.rel='noopener noreferrer';a.textContent=j.tier===4?'Урилгаа нээх':'Бэлгээ нээх';
+  const a=document.createElement('a');a.className='btn primary';a.href=location.origin+(j.tier===4?'/urilga/?v=sound8#invite=':j.tier===3?'/story.html#story-qgift=':location.pathname+'#qpaygift=')+qSession.share+'.'+qSession.key;a.target='_blank';a.rel='noopener noreferrer';a.textContent=j.tier===4?'Урилгаа нээх':'Бэлгээ нээх';
   const shareGift=document.createElement('button');shareGift.type='button';shareGift.className='btn';shareGift.textContent=j.tier===4?'Урилгын холбоос хуулах':'Бэлгийн линк хуулах';shareGift.onclick=()=>copy(a.href,shareGift);
   row.append(a,shareGift,res);qr.append(row);
  }else if(j.giftExpired){row.append(res);qr.append(row);}
@@ -256,7 +256,7 @@ function renderQ(j){
 async function finishQ(j,id){
  if(id!==qSeq)return;
  renderQ(j);
- if(j.ready){sessionDraft=null;await saveDraft(qSession.token,null).catch(()=>{});}
+ if(j.ready){pay.querySelector('[data-restore-audio]')?.remove();sessionDraft=null;await saveDraft(qSession.token,null).catch(()=>{});}
 }
 async function qPoll(id){
  if(!QPAY_PREVIEW_API||id!==qSeq||!dialog.open||!qSession)return;
@@ -289,7 +289,36 @@ async function qPoll(id){
    if(j.status==='paid'&&!j.ready){
    qInfo('Төлбөр баталгаажлаа. Бэлгийг хадгалж дуустал цонхоо нээлттэй байлгана уу. Дахин бүү төл.');
    let d=await readQDraft();
-   if(j.tier===4&&j.recovery)d={cipher:j.recovery,tier:4};
+   if(j.tier===4&&!d?.cipher&&j.recovery){
+    const {unsealInvite}=await import('./gift-crypto.mjs?v=invite1')
+    const invite=await unsealInvite(decode64(j.recovery),qSession.key)
+    if(id!==qSeq)return
+    if(invite.video==='upload'){
+     qInfo('Төлбөр баталгаажсан. Урилгаа дуусгахын тулд анхны хөтчөөсөө нээх эсвэл MP3 файлаа дахин сонгоно уу.')
+     if(!pay.querySelector('[data-restore-audio]')){
+      const input=document.createElement('input'),session=qSession
+      input.type='file';input.accept='.mp3,audio/mpeg';input.dataset.restoreAudio='';input.setAttribute('aria-label','MP3 дахин сонгох')
+      input.onchange=async()=>{
+       if(!input.files.length)return
+       input.disabled=true
+       try{
+        const {readSong}=await import('./urilga/audio.js?v=8')
+        const mp3=await readSong(input.files[0])
+        const full=await seal({...invite,mp3},session.key)
+        if(full.bytes.size>4800000)throw Error('Жижиг MP3 сонгоно уу.')
+        const cipher=await bytes64(full.bytes)
+        if(session!==qSession)return
+        sessionDraft={tier:4,cipher,recovery:j.recovery}
+        await saveDraft(session.token,sessionDraft).catch(()=>{})
+        input.remove();void qPoll(++qSeq)
+       }catch(err){input.value='';input.disabled=false;qInfo(err.message)}
+      }
+      pay.append(input)
+     }
+     return
+    }
+    d={cipher:j.recovery,tier:4}
+   }
    if(id!==qSeq)return;
    if(!d?.cipher){
     if(!j.recovery){qInfo('Төлбөр баталгаажсан. Дахин бүү төл. Захиалгын кодоо хэлж тусламж авна уу.');return;}

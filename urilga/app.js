@@ -3,6 +3,9 @@ import {fabrics} from './fabric.js?v=4'
 const paint=fabrics($('.tone'))
 import {album} from './photos.js'
 const photos=album($('#photos'),$('#slots'),msg=>$('#photoStatus').textContent=msg)
+import {soundtrack,audioId} from './audio.js?v=8'
+import {encode} from './audio.js?v=8'
+const sound=soundtrack($,form)
 let design=1,tone='',ink=''
 for(const [color,title] of [['#641a22','Дарсны улаан'],['#123c31','Ногоон'],['#122951','Хөх'],['#221616','Хар'],['#886125','Алтлаг'],['#fff1ce','Шаргал']]){
  const b=document.createElement('button');b.type='button';b.dataset.ink=color
@@ -36,7 +39,8 @@ function render(){
  card.className='abc'[design]
  paint(design,tone)
  styleText();photos.draw(design)
- $('#songHint').textContent='Пянз дээр дарж сонсоорой. Жижигрүүлбэл дуу үргэлжилнэ. Нуувал түр зогсоно.'
+ sound.render()
+ $('#songHint').textContent=audioId(f.song.value)?'Пянз дээр дарж цонхгүй сонсоорой. Дахин дарвал түр зогсоно.':'Пянз дээр дарж сонсоорой. Жижигрүүлбэл дуу үргэлжилнэ. Нуувал түр зогсоно.'
  $('.custom').classList.toggle('active',!!tone&&![...document.querySelectorAll('.colors button')].some(b=>b.dataset.color===tone))
  document.querySelectorAll('.designs button').forEach((el,i)=>el.setAttribute('aria-pressed',design===i))
  document.querySelectorAll('.colors button').forEach(el=>el.setAttribute('aria-pressed',tone===el.dataset.color))
@@ -110,6 +114,7 @@ function minimize(reset=false){
  opener?.focus({preventScroll:true})
 }
 function stopAll(){
+ sound.stop()
  if(!music.hidden)minimize(true)
  activeId='';position=0
 }
@@ -133,6 +138,7 @@ document.addEventListener('keydown',e=>{
 $('.play').onclick=$('#listen').onclick=async e=>{
  const id=video()
  if(!id)return f.url.reportValidity()
+ if(audioId(id))return sound.toggle(id)
  if(!music.hidden)return resizePlayer(true)
  opener=e.currentTarget
  if(id!==activeId)position=0
@@ -162,7 +168,8 @@ $('#preview').onclick=()=>{
 $('#back').onclick=()=>{document.body.className='';$('#back').hidden=true;render();$('#preview').scrollIntoView({block:'center'})}
 $("#manual").onclick=async e=>{
  e.preventDefault()
- const order=['Шинэ жилийн урилга · 2,500₮',$('.designs [aria-pressed=true]').textContent+' · '+(tone||'Эх өнгө'),f.heading.value,f.sender.value,$('#date').textContent,f.venue.value,f.message.value,'Бичвэр: '+(ink||'Эх өнгө'),photos.save().some(Boolean)?'Зургийг чатад тусад нь хавсаргана.':'','https://youtu.be/'+video()].join('\n')
+ if(!form.reportValidity())return
+ const order=['Шинэ жилийн урилга · 2,500₮',$('.designs [aria-pressed=true]').textContent+' · '+(tone||'Эх өнгө'),f.heading.value,f.sender.value,$('#date').textContent,f.venue.value,f.message.value,'Бичвэр: '+(ink||'Эх өнгө'),photos.save().some(Boolean)?'Зургийг чатад тусад нь хавсаргана.':'',video()==='upload'?'MP3 файлыг чатад хавсаргана.':audioId(video())?f.song.selectedOptions[0].textContent:'https://youtu.be/'+video()].join('\n')
  body.innerHTML='<h2>Урилга захиалах</h2><p>Доорх мэдээллээ хуулж Дурсамжийн чат руу илгээгээрэй. Чатаар баталгаажсаны дараа захиалга бүртгэгдэнэ.</p><textarea readonly rows="7"></textarea><button class="primary">Хуулах</button><p><a target="_blank" rel="noopener" href="https://www.facebook.com/profile.php?id=61597420502048">Дурсамжийн Facebook хуудас ↗</a></p>'
  body.querySelector('textarea').value=order
  body.querySelector('button').onclick=async function(){try{await navigator.clipboard.writeText(order);this.textContent='Хууллаа ✓'}catch{body.querySelector('textarea').select();this.textContent='Сонгосон бичвэрийг хуулна уу'}}
@@ -184,10 +191,17 @@ form.onsubmit=async e=>{
  const data={tier:4,design,tone,ink,photos:photos.save(),heading:f.heading.value,sender:f.sender.value,time:f.time.value,venue:f.venue.value,message:f.message.value,video:video()}
  const {bytes,code}=await seal(data)
  if(bytes.size>32000){$('#error').textContent='Зургийн хэмжээ хэтэрлээ. Жижиг зураг сонгоно уу.';btn.disabled=false;return}
- const cipher=btoa(String.fromCharCode(...new Uint8Array(await bytes.arrayBuffer())))
+ const recovery=encode(new Uint8Array(await bytes.arrayBuffer()))
+ let cipher=recovery
+ if(data.video==='upload'){
+  if(!sound.data)throw Error()
+  const full=await seal({...data,mp3:sound.data},code)
+  if(full.bytes.size>4800000)throw Error()
+  cipher=encode(new Uint8Array(await full.bytes.arrayBuffer()))
+ }
  const token=hex(),share=hex()
- await saveDraft(token,{tier:4,cipher,recovery:cipher,consentVersion:QPAY_CONSENT_VERSION})
- location.assign('/#qpay='+token+'.'+share+'.'+code)
+ await saveDraft(token,{tier:4,cipher,recovery,consentVersion:QPAY_CONSENT_VERSION})
+ location.assign('/?v=sound8#qpay='+token+'.'+share+'.'+code)
  }catch{$('#error').textContent='Захиалга хадгалагдсангүй. Хөтчийн хадгалах тохиргоогоо шалгах эсвэл чатаар захиалаарай.';btn.disabled=false}
 }
 addEventListener('pageshow',()=>form.querySelector('.primary').disabled=false)
@@ -200,11 +214,12 @@ if(location.hash.startsWith('#invite=')){
  const r=await fetch(QPAY_PREVIEW_API+'/garden/qpay/gift',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({share}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)})
  if(!r.ok)throw Error()
  const m=await unsealInvite(await r.arrayBuffer(),key)
- if(![0,1,2].includes(m.design)||!/^([#][a-f0-9]{6})?$/.test(m.tone)||(m.video!=='winter'&&!/^[-\w]{11}$/.test(m.video)))throw Error()
+ if(![0,1,2].includes(m.design)||!/^([#][a-f0-9]{6})?$/.test(m.tone)||(m.video!=='winter'&&!audioId(m.video)&&!/^[-\w]{11}$/.test(m.video)))throw Error()
  for(const name of ['heading','sender','time','venue','message'])f[name].value=m[name]
  design=m.design;tone=m.tone
  ink=/^#[a-f0-9]{6}$/i.test(m.ink)?m.ink:''
  photos.restore(design,m.photos)
+ if(m.video==='upload')sound.restore(m.mp3)
  f.song.value=m.video==='winter'?f.song.options[0].value:m.video
  if(!f.song.value)f.url.value='https://youtu.be/'+m.video
  card.hidden=false;msg.remove();render()
