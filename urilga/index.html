@@ -32,10 +32,26 @@ section:has(#music:not([hidden])){position:static}
 #music:not(.big){margin:10px auto}
 #music .row button{font-size:13px}
 #music:not([hidden])+p{display:none}
-#music.big:before{content:'Жижигрүүлбэл дуу үргэлжилнэ';display:block;font-size:14px;color:#ffdfae;margin:4px 0 10px}
+#music.big:before{content:'Жижигрүүлэхэд YouTube түр зогсоно';display:block;font-size:14px;color:#ffdfae;margin:4px 0 10px}
+
+article>#photos{inset:0;translate:none;width:100%;height:100%;pointer-events:none}
+.paper,.paper small,.more{color:var(--ink,#641a22)}
+.paper,.more,.extra,.stamp{ text-shadow:var(--edge) }.extra,.stamp,.c .more{color:var(--ink,#ffe6ba)}
+#inks input{padding:1px;width:38px;height:38px;margin:0}
+#inks button{border-radius:50%;width:34px;height:34px;flex:none;background:var(--swatch);border:1px solid #fff6}
+#inks button[aria-pressed=true]{outline:2px solid #ffda9a;outline-offset:2px}
+#inks #resetInk{background:none;border-radius:8px;width:auto;padding:3px 9px}
+.slot{flex:1;min-width:0;text-align:center}
+.slot label{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;border:1px dashed #e8bd8c99;border-radius:10px;height:85px;cursor:pointer;margin:0 0 5px;font-size:14px}
+.slot label:focus-within{outline:2px solid #efc389}
+.slot input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+.slot img{height:48px;width:52px;object-fit:cover;border-radius:5px}
+.slot button{padding:3px 12px;margin-bottom:6px}
+#photoStatus:empty{display:none}
+#photoStatus{color:#ffc991}
 </style>
 <header><a href="/">← ДУРСАМЖ</a><span>✧ &nbsp; 2027</span></header>
-<main><section><article class="b"><div class="art"></div><canvas class="tone" width="543" height="965" aria-hidden="true" hidden></canvas>
+<main><section><article class="b"><div class="art"></div><canvas class="tone" width="543" height="965" aria-hidden="true" hidden></canvas><svg id="photos" viewBox="0 0 543 965" aria-hidden="true"></svg>
 <div class="paper"><small>УРИЛГА</small><i id="title"></i><span id="host"></span><b id="date"></b><span id="place"></span></div>
 <button class="play" aria-label="Дуу сонсох">▶</button><button class="more">Дэлгэрэнгүй</button>
 <div class="extra"></div><div class="stamp">2027</div></article>
@@ -48,15 +64,18 @@ section:has(#music:not([hidden])){position:static}
 <form><h1>Шинэ жилийн урилга</h1><div class="price"><s>5,000₮</s> &nbsp;2,500₮ &nbsp;<strong>−50%</strong></div>
 <label>Загвараа сонгоорой</label><div class="row designs"><button type="button">Гэр бүл</button><button type="button">Лааны гэрэл</button><button type="button">Алтан хонх</button></div>
 <label>Даавуу, туузны өнгө</label><div class="row colors"><input type="color" aria-label="Өөр өнгө сонгох" value="#932641"></div>
+<label for="ink">Бичвэрийн өнгө</label>
+<div id="inks" class="row"><input type="color" id="ink" value="#641a22"><button type="button" id="resetInk">Эх өнгө</button></div>
+<div id="slots"></div><p id="photoStatus" role="status"></p>
 <label>Гарчиг<input name="heading" required maxlength="32" value="Шинэ жилийн баяр"></label>
 <label>Уригч<input name="sender" maxlength="36" required value="Батын гэр бүл"></label>
 <label>Огноо, цаг<input type="datetime-local" name="time" required value="2026-12-31T19:00"></label>
 <label>Байршил<input name="venue" required maxlength="70" value="Эрдэнэт хот"></label>
 <label>Урилгын үг, нэмэлт мэдээлэл<textarea name="message" rows="4" maxlength="450" required>Он солигдох мөчийг хамтдаа угтаж, инээд хөөрөөр дүүрэн нэгэн үдшийг өнгөрүүлэхийг урьж байна. Таныг гэр бүлийн хамт хүрэлцэн ирэхийг хүсье.</textarea></label>
-<label>Дуугаа сонгоорой<select name="song"><option value="E8gmARGvPlI">Wham! — Last Christmas</option><option value="3CWJNqyub3o">Jingle Bells — Love to Sing</option><option value="yXQViqx6GMY">Mariah Carey — All I Want for Christmas Is You</option><option value="">Өөр дууны холбоос оруулах</option></select></label>
-<label hidden id="custom"><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=шинэ+жилийн+дуу">YouTube дээр хайх ↗</a><input name="url" placeholder="YouTube холбоосоо энд оруулна уу"></label>
+<label>Дуугаа сонгоорой<select name="song"><option value="winter">Өвлийн хонх · дэлгэцгүй ая</option><option value="E8gmARGvPlI">Wham! — Last Christmas</option><option value="3CWJNqyub3o">Jingle Bells — Love to Sing</option><option value="yXQViqx6GMY">Mariah Carey — All I Want for Christmas Is You</option><option value="">Өөр дууны холбоос оруулах</option></select></label>
+<small id="songHint"></small><label hidden id="custom"><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=шинэ+жилийн+дуу">YouTube дээр хайх ↗</a><input name="url" placeholder="YouTube холбоосоо энд оруулна уу"></label>
 <div class="row"><button type="button" id="listen">♫ Сонсох</button><button type="button" id="preview">Урьдчилж харах</button></div>
 <button class="primary">QPay-ээр төлөх · 2,500₮</button>
 <small>Төлбөр баталгаажсаны дараа урилгын холбоосоо хуулж зочдодоо илгээгээрэй. Холбоосыг авсан хүн бүр урилгыг үзнэ.</small><p><button type="button" id="manual">Чатаар захиалах</button></p><p id="error" role="alert"></p></form></main>
 <dialog><div id="body"></div><button id="close">Хаах</button></dialog>
-<script type="module" src="app.js?v=fabric4"></script></html>
+<script type="module" src="app.js?v=personal5"></script></html>
