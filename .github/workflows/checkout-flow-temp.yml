@@ -1,0 +1,112 @@
+name: Checkout buyer flow (temporary)
+on:
+  push:
+    branches: [upgrade/checkout-flow-v3]
+    paths: ['.github/workflows/checkout-flow-temp.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test real browser buyer flow without any external payment
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/dursamj-http.log 2>&1 &
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          const photo={name:'qa.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l28AAAAASUVORK5CYII=','base64')};
+          (async()=>{
+            const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+            try{
+              for(const w of [1366,390]){
+                const page=await browser.newPage({viewport:{width:w,height:w===390?844:850},deviceScaleFactor:1});
+                let paymentCalls=0;
+                await page.route('**/*',route=>{
+                  const u=new URL(route.request().url());
+                  if(u.hostname==='127.0.0.1'||['cdn.jsdelivr.net','cdnjs.cloudflare.com','images.pexels.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname))return route.continue();
+                  if(route.request().method()==='POST'&&u.hostname.endsWith('workers.dev'))paymentCalls++;
+                  return route.abort();
+                });
+                page.on('pageerror',e=>console.log('PAGE ERROR:',e.message));
+                await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
+                const form=page.locator('#builderForm'),modal=page.locator('#mgOrder');
+                await page.locator('#gift-garden').getByRole('button',{name:'Нандин дурсамж захиалах'}).click();
+                await form.waitFor({state:'visible'});
+                assert.equal(await modal.isVisible(),false);
+                assert.equal(await form.locator('[name=tier]').inputValue(),'0');
+                await form.locator('[name=names]').fill('QA & Demo');
+                await form.locator('[name=since]').fill('2025-04-05');
+                await form.locator('[name=photos]').setInputFiles(photo);
+                await form.getByRole('button',{name:'Урьдчилж харах →'}).click();
+                await page.locator('#builderResult').waitFor({state:'visible'});
+                assert.match(await page.locator('#builderSummary').innerText(),/39,900.*1 зураг/);
+                assert.equal(await page.locator('#builderGallery img').count(),1);
+                assert.equal(await form.locator('[name=photos]').evaluate(x=>x.files.length),1);
+                await page.locator('#builderOrder').click();
+                await modal.waitFor({state:'visible'});
+                assert.match(await modal.locator('[data-qpay-package]').innerText(),/39,900/);
+                assert.equal(await modal.locator('.qpayEmail input[type=email]').count(),2);
+                assert.equal(await modal.locator('details').filter({hasText:'Банкны шилжүүлгээр захиалах'}).evaluate(x=>x.open),false);
+                assert.equal(await page.locator('#builderOrder').isEnabled(),true);
+                await page.locator('#mgOrderClose').click();
+                await form.locator('[name=names]').fill('QA changed');
+                assert.equal(await page.locator('#builderOrder').isEnabled(),false);
+                assert.equal(await page.locator('#builderWalk').isEnabled(),false);
+                await form.getByRole('button',{name:'Урьдчилж харах →'}).click();
+                assert.match(await page.locator('#builderNames').innerText(),/QA changed/);
+                assert.equal(await form.locator('[name=photos]').evaluate(x=>x.files.length),1);
+                console.log('PASS direct buyer flow + retains photo, dirty preview disabled',w);
+                await page.locator('#gift-museum').getByRole('button',{name:'Хайрын музей захиалах'}).click();
+                assert.equal(await modal.isVisible(),false);
+                assert.equal(await form.locator('[name=tier]').inputValue(),'1');
+                assert.equal(await page.locator('#builderOrder').isEnabled(),false);
+                await form.getByRole('button',{name:'Урьдчилж харах →'}).click();
+                await page.locator('#builderOrder').click();
+                assert.match(await modal.locator('[data-qpay-package]').innerText(),/79,900/);
+                await page.locator('#mgOrderClose').click();
+                await page.locator('#gift-premium').getByRole('button',{name:'Мөнхийн цэцэрлэг захиалах'}).click();
+                assert.equal(await form.locator('[name=tier]').inputValue(),'2');
+                await form.getByRole('button',{name:'Урьдчилж харах →'}).click();
+                await page.locator('#builderOrder').click();
+                assert.match(await modal.locator('[data-qpay-package]').innerText(),/149,900/);
+                await modal.getByLabel('Бэлгийн холбоосын хугацаа').selectOption('days7');
+                assert.match(await modal.locator('[data-qpay-package]').innerText(),/134,910/);
+                await modal.getByLabel('Бэлгийн холбоосын хугацаа').selectOption('lifetime');
+                assert.match(await modal.locator('[data-qpay-package]').innerText(),/174,900/);
+                await page.locator('#mgOrderClose').click();
+                await page.locator('#builderClear').click();
+                assert.equal(await form.locator('[name=photos]').evaluate(x=>x.files.length),0);
+                assert.equal(await page.locator('#builderResult').isVisible(),false);
+                console.log('PASS correct tier and 3 premium prices + explicit clear',w);
+                await page.locator('#gift-premium').getByRole('button',{name:/Premium бэлгийн/}).click();
+                await page.locator('#pjCode').fill('хайр');await page.locator('#pjUnlock').click();
+                await page.locator('[data-pj="1"]').click();await page.locator('#pjGoMuseum').click();
+                const museum=page.frameLocator('iframe[title="Хайрын музей"]');
+                assert.match(await museum.locator('#avatarForm').innerText(),/ХАЙРЫН МУЗЕЙ · 3D АЯЛАЛ/);
+                assert.doesNotMatch(await museum.locator('#avatarForm').innerText(),/79,900/);
+                await museum.locator('#setupExit').click();
+                console.log('PASS neutral premium museum label',w);
+                await page.goto('http://127.0.0.1:8765/hug/');
+                await page.getByRole('button',{name:'Жишээ үзэх'}).click();
+                await page.getByRole('button',{name:'Аяллаа эхлэх →'}).click();
+                await page.getByRole('button',{name:'Хамт инээсэн мөч'}).click();
+                await page.getByRole('button',{name:'Захиагаа нээх ♡'}).click({timeout:15000});
+                assert.match(await page.locator('main').innerText(),/«Хамт инээсэн мөч»/);
+                console.log('PASS hug selected memory appears in final letter',w);
+                await page.goto('http://127.0.0.1:8765/story.html');
+                assert.doesNotMatch(await page.locator('body').innerText(),/Туршилтын хувилбар · Төлбөр авахгүй/);
+                console.log('PASS story copy no misleading free-payment banner',w);
+                assert.equal(paymentCalls,0,'No Worker POST should be attempted in preview');
+                console.log('PASS no Worker payment requests',w);
+                await page.close();
+              }
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
