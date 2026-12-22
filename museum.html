@@ -423,7 +423,7 @@ body{background:#1b2421}#stage{background:#1b2421}
   var COLS = 1, ROWS = 1;
   var X0 = -RW * COLS / 2, Z0 = -RD * ROWS / 2;        // outer corner
   var ROOMS = [];
-  var TINTS = [0xd6c8ad, 0xc5d1bd, 0xe2d2b8, 0xd4c4b8, 0xc7d2cd, 0xe3c6b5];
+  var TINTS = [0x648071, 0x597768, 0x779080, 0x708577, 0x657d6f, 0x718b7c];
   var FLOORS = [0xb18b62, 0xb8a17d, 0xc1a27b, 0xc1a5a0, 0xabaea0, 0xb8a07f];
   (function () {
     for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
@@ -447,7 +447,7 @@ body{background:#1b2421}#stage{background:#1b2421}
   var ceilMat = new THREE.MeshBasicMaterial({ color: 0xf2e9e2, side: THREE.DoubleSide });
   var ceil = new THREE.Mesh(new THREE.PlaneGeometry(RW * COLS, RD * ROWS), ceilMat);
   ceil.rotation.x = Math.PI / 2; ceil.position.y = RH; scene.add(ceil);
-  var darkWall = 0x28493b;
+  var darkWall = 0x193e30;
   var trimMat = new THREE.MeshStandardMaterial({ color: 0x4a3326, roughness: 0.45 });
   var goldMat = new THREE.MeshStandardMaterial({ color: 0xc9a35e, roughness: 0.32, metalness: 0.5, emissive: 0x2c1f08 });
   var creamTrim = new THREE.MeshStandardMaterial({ color: 0xf1e9e3, roughness: 0.6 });
@@ -457,26 +457,14 @@ body{background:#1b2421}#stage{background:#1b2421}
   var potMat = new THREE.MeshStandardMaterial({ color: 0xe9dfd6, roughness: 0.7 });
   var leafMats = [0x5d7a55, 0x6f8c63, 0x4e6b49].map(function (c) { return new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }); });
 
-  // warm parquet floor texture (tinted per room through the material colour)
-  var parquet = (function () {
-    var c = document.createElement('canvas'); c.width = c.height = 512;
-    var g = c.getContext('2d'), rows = 8, ph = 512 / rows, i, j, seed = 7;
-    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-    for (i = 0; i < rows; i++) {
-      var x = -rnd() * 120;
-      while (x < 512) {
-        var w = 120 + rnd() * 90, l = 232 + Math.round(rnd() * 16);
-        g.fillStyle = 'rgb(' + l + ',' + (l - 6) + ',' + (l - 12) + ')'; g.fillRect(x, i * ph, w, ph);
-        g.fillStyle = 'rgba(80,55,40,0.10)'; g.fillRect(x, i * ph, 1.5, ph);
-        for (j = 0; j < 3; j++) { g.fillStyle = 'rgba(90,60,40,0.035)'; g.fillRect(x, i * ph + rnd() * ph, w, 1); }
-        x += w;
-      }
-      g.fillStyle = 'rgba(80,55,40,0.14)'; g.fillRect(0, i * ph, 512, 1.5);
-    }
-    var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(RW / 3.2, RD / 3.2);
-    t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+  // Generated marble texture; existing renderer, data and gallery layout are unchanged.
+  var marble=(function(){
+    var c=document.createElement('canvas');c.width=c.height=512;var g=c.getContext('2d'),img=g.createImageData(512,512);
+    for(var y=0;y<512;y++)for(var x=0;x<512;x++){var p=(y*512+x)*4,t=(x+y)*.025+Math.sin(y*.045)*1.5+Math.sin((x-y)*.023)*.9;
+      var v=Math.pow(Math.abs(Math.sin(t)),18)*22+Math.pow(Math.abs(Math.sin(t*.51+1)),24)*8,f=Math.sin(x*.37+y*.28)*Math.sin(y*.19)*1.7;img.data[p]=239-v+f;img.data[p+1]=233-v+f;img.data[p+2]=218-v*.8+f;img.data[p+3]=255}
+    g.putImageData(img,0,0);g.strokeStyle='rgba(100,88,64,.17)';g.lineWidth=2;g.strokeRect(0,0,512,512);
+    var tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(RW/2.5,RD/2.5);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=2;return tex
   })();
-
   var SOLIDS = [];   // axis-aligned boxes {x0,x1,z0,z1}
   var BENCHES = [];
   function solid(x0, x1, z0, z1) { SOLIDS.push({ x0: x0, x1: x1, z0: z0, z1: z1 }); }
@@ -519,8 +507,14 @@ body{background:#1b2421}#stage{background:#1b2421}
 
   ROOMS.forEach(function (room) {
     // floor
-    var fl = new THREE.Mesh(new THREE.PlaneGeometry(RW, RD), new THREE.MeshStandardMaterial({ color: FLOORS[room.i], map: parquet, roughness: 0.5 }));
+    var fl = new THREE.Mesh(new THREE.PlaneGeometry(RW, RD), new THREE.MeshStandardMaterial({ color: 0xffffff, map: marble, roughness: 0.28, metalness: 0.08 }));
     fl.rotation.x = -Math.PI / 2; fl.position.set(room.cx, 0, room.cz); scene.add(fl);
+    var runner=new THREE.Mesh(new THREE.PlaneGeometry(Math.max(1,RW-2.2),1.85),new THREE.MeshStandardMaterial({color:0x24493a,roughness:.96}));runner.rotation.x=-Math.PI/2;runner.position.set(room.cx,.014,room.cz+RD*.27);scene.add(runner);
+    [-.96,.96].forEach(function(offset){var strip=new THREE.Mesh(new THREE.PlaneGeometry(Math.max(1,RW-2.2),.055),goldMat);strip.rotation.x=-Math.PI/2;strip.position.set(room.cx,.021,room.cz+RD*.27+offset);scene.add(strip)});
+    for(var j=0;j<3;j++){var z=room.cz+(j-1)*RD/3,w=RW*.64,d=RD*.29;
+      var coffer=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({color:0xd9c7a6,side:THREE.DoubleSide}));coffer.rotation.x=Math.PI/2;coffer.position.set(room.cx,RH-.016,z);scene.add(coffer);
+      for(const sign of [-1,1]){var long=new THREE.Mesh(new THREE.BoxGeometry(w,.065,.055),goldMat);long.position.set(room.cx,RH-.05,z+sign*d/2);scene.add(long);var short=new THREE.Mesh(new THREE.BoxGeometry(.055,.065,d),goldMat);short.position.set(room.cx+sign*w/2,RH-.05,z);scene.add(short)}
+    }
 
     ['N', 'S', 'E', 'W'].forEach(function (side) {
       var L = (side === 'N' || side === 'S') ? RW - 2 * T : RD - 2 * T, col = wallColor(room, side);
@@ -718,7 +712,7 @@ body{background:#1b2421}#stage{background:#1b2421}
     // small brass picture light above the frame
     var lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, Math.min(0.55, w * 0.5), 10), lampMat);
     lamp.rotation.z = Math.PI / 2; lamp.position.set(0, h / 2 + b + 0.16, 0.16); g.add(lamp);
-    var arm = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.18), lampMat);
+    var warmTube=new THREE.Mesh(new THREE.BoxGeometry(Math.min(.52,w*.46),.025,.035),coveMat);warmTube.position.set(0,h/2+b+.13,.18);g.add(warmTube);var arm = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.18), lampMat);
     arm.position.set(0, h / 2 + b + 0.12, 0.08); g.add(arm);
     if (VID[n - 1]) {
       var pc = document.createElement('canvas'); pc.width = pc.height = 128;
