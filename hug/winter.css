@@ -1,0 +1,52 @@
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#243857,#0a1024 80%);min-height:100svh;color:#fff5df;font:16px system-ui,sans-serif}
+header,main{max-width:480px;margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;padding:6px 16px}
+a{color:inherit;text-decoration:none;font-size:12px;letter-spacing:2px}
+button,input,textarea{font:inherit;color:inherit;background:#182b4ceb;border:1px solid #d8e6ff69;border-radius:26px;padding:13px 18px;cursor:pointer;min-height:44px;overflow-wrap:anywhere}
+button:hover{border-color:#fff}button:active{scale:.97}
+#music{background:none;border:0;font-size:14px;padding:6px}
+.gold{background:linear-gradient(#fff0ca,#f8c888);color:#452737;font-weight:650;box-shadow:0 5px 26px #ffcc762c}
+#world{height:clamp(580px,calc(100svh - 56px),800px);position:relative;overflow:hidden;isolation:isolate;text-align:center;border-radius:28px}
+.sky,#flakes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#flakes i{position:absolute;background:white;border-radius:50%;animation:fall linear infinite}
+@keyframes fall{from{transform:translate(-12px,-10px)}to{transform:translate(22px,830px)}}
+#caption{position:relative;padding:6% 6% 0;overflow-wrap:anywhere;text-shadow:0 2px 9px #102041}
+h1,h2{font:normal clamp(29px,8.8vw,42px)/1.13 Georgia,serif;margin:12px 0}
+small{font:600 11px system-ui;letter-spacing:3px;color:#ffe4a4}
+p{line-height:1.55;margin:8px auto;font-size:15px}
+#bear{position:absolute;left:50%;top:51%;width:min(56%,31svh);min-width:167px;translate:-50% -50%;transition:scale 1.4s,top 1s,left 1s}
+#bear svg{display:block;overflow:visible;animation:breathe 3s ease-in-out infinite}
+@keyframes breathe{50%{transform:translateY(-4px)}}
+.eyes{transform-origin:120px 83px;animation:blink 4s infinite}
+@keyframes blink{46%,52%{transform:scaleY(1)}49%{transform:scaleY(.06)}}
+.arm{transform-origin:82px 166px}.right{transform-origin:158px 166px}
+.hug .left,.hug .right{animation:embrace 3.4s ease-in-out both}
+.right{--turn:-1}.left{--turn:1}
+@keyframes embrace{20%{transform:rotate(calc(var(--turn)*40deg))}60%,100%{transform:rotate(calc(var(--turn)*-147deg))}}
+.hug #bear{scale:1.32;top:54%}
+#actions{position:absolute;bottom:5%;left:7%;right:7%;display:grid;gap:10px;justify-items:center}
+#actions button{width:min(100%,320px)}
+.walk #bear{top:39%;scale:.69;left:38%}
+.walk #actions{bottom:6%}
+.walk button{background:linear-gradient(#eefcff,#a4d5eb);box-shadow:0 5px #6694bd,0 8px 18px #16305880;color:#193352;font-weight:600;white-space:pre-wrap;max-height:15svh;overflow:auto}
+.walk button:nth-child(odd){translate:5%}.walk button:nth-child(even){translate:-5%}
+.walk #bear.jump{left:55%;top:46%;scale:.79}
+.note #bear{display:none}
+.note #caption{margin:6%;padding:7%;max-height:68%;overflow:auto;background:#fff3dc;color:#493043;border-radius:10px;text-shadow:none;animation:open 1s ease-out}
+.note p{font:19px/1.65 Georgia,serif;white-space:pre-wrap;text-align:left}
+.note small{color:#934332}
+@keyframes open{from{opacity:0;transform:translateY(80px) rotate(-4deg)}}
+form{padding:24px;background:#14213c;border-radius:24px}
+label{display:block;margin:16px 0;font-size:14px}
+input,textarea,form button{display:block;width:100%;margin-top:6px}
+input,textarea{cursor:text;border-radius:12px;font-size:16px}
+form p{font-size:13px;color:#c4d4ec;margin:16px 0}
+[role=alert]{color:#ffcbc0}
+@media(min-width:900px){main:has(form:not([hidden])){display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:940px;align-items:center}body:has(form:not([hidden])) header{max-width:940px}}
+@media(max-width:480px){#world{border-radius:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#flakes{display:none}}
+#caption h1{font-size:clamp(26px,8vw,39px)}
+#world:not(.walk,.note,.hug) #caption h1{max-height:2.4em;overflow:auto}
+#world:not(.walk,.note,.hug) #caption p{max-height:3.2em;overflow:auto}
+@media(max-height:670px){.walk #bear{top:40%;scale:.53}.walk #actions{bottom:4%}.walk button{padding:10px 13px}.note #caption{max-height:65%}}

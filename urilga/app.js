@@ -214,6 +214,7 @@ if(location.hash.startsWith('#invite=')){
  const r=await fetch(QPAY_PREVIEW_API+'/garden/qpay/gift',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({share}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)})
  if(!r.ok)throw Error()
  const m=await unsealInvite(await r.arrayBuffer(),key)
+ if(m.kind==='hug1'){location.replace('/hug/'+location.hash)}else{
  if(![0,1,2].includes(m.design)||!/^([#][a-f0-9]{6})?$/.test(m.tone)||(m.video!=='winter'&&!audioId(m.video)&&!/^[-\w]{11}$/.test(m.video)))throw Error()
  for(const name of ['heading','sender','time','venue','message'])f[name].value=m[name]
  design=m.design;tone=m.tone
@@ -223,5 +224,6 @@ if(location.hash.startsWith('#invite=')){
  f.song.value=m.video==='winter'?f.song.options[0].value:m.video
  if(!f.song.value)f.url.value='https://youtu.be/'+m.video
  card.hidden=false;msg.remove();render()
+ }
  }catch{msg.textContent='Урилга нээгдсэнгүй. Холбоосоо бүтнээр нь нээх эсвэл илгээгчээс дахин авна уу.'}
 }
