@@ -60,7 +60,7 @@ function edit(){
  form.scrollIntoView({block:'start'})
 }
 function start(){
- form.hidden=true;scrollTo(0,0)
+ chosen='';form.hidden=true;scrollTo(0,0)
  scene('',guest?'ТАНД ТЭВРЭЛТ ИРЛЭЭ':'УРЬДЧИЛЖ ҮЗЭХ',data.to,data.sender)
  button('Аяллаа эхлэх  →',walk,true)
  if(!guest)button('Бэлтгэх хэсэгт буцах',edit)
@@ -81,7 +81,7 @@ function hug(){
  timer=setTimeout(()=>button('Захиагаа нээх  ♡',letter,true),2300)
 }
 function letter(){
- scene('note','03   /   03',data.to,'«'+data.memory+'»\n\n'+data.letter+'\n\n♡  '+data.sender)
+ scene('note','03   /   03',data.to,'«'+(chosen||data.memory)+'»\n\n'+data.letter+'\n\n♡  '+data.sender)
  button(guest?'Хариу тэврэлт бэлдэх':'Тэврэлт бэлдэх',guest?()=>location.assign('/hug/'):edit,true)
  button('Дахин үзэх',start)
 }
