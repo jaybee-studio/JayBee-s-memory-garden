@@ -21,8 +21,8 @@ jobs:
           node <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            for(const mode of ['desktop','mobile','fallback']){
-              const isFallback=mode==='fallback',mobile=mode!=='desktop';
+            for(const mode of ['desktop','mobile','fallback','premium']){
+              const isFallback=mode==='fallback',mobile=mode==='mobile'||mode==='fallback';
               const browser=await chromium.launch({headless:true,args:isFallback?['--disable-webgl','--disable-dev-shm-usage']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
               const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1000,height:640},deviceScaleFactor:1,hasTouch:mobile,isMobile:mobile});
               let errors=[];
@@ -31,7 +31,7 @@ jobs:
                 const u=new URL(route.request().url());return route.request().method()==='GET'&&['127.0.0.1','cdn.jsdelivr.net','images.pexels.com','fonts.googleapis.com','fonts.gstatic.com','cdnjs.cloudflare.com'].includes(u.hostname)?route.continue():route.abort()
               });
               await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
-              await page.locator('#demoEnter').click({timeout:20000});
+              if(mode==='premium'){await page.waitForFunction(()=>typeof window.enterForest==='function');await page.evaluate(()=>{window.gardenTier=4;window.enterForest()})}else await page.locator('#demoEnter').click({timeout:20000});
               await page.locator('#forestStartWalk').waitFor({state:'visible',timeout:35000});
               await page.locator('#forestStartWalk').click();
               await page.waitForTimeout(1800);
@@ -41,7 +41,7 @@ jobs:
               assert(render.w>0&&render.h>0);
               assert(isFallback?render.fallback:render.webgl,'expected real rendering mode '+mode);
               console.log('PASS '+mode+' renderer '+JSON.stringify(render));
-              if(mode!=='mobile'){
+              if(mode==='desktop'||mode==='fallback'){
                 const jpeg=await page.screenshot({type:'jpeg',quality:45});
                 const b64=jpeg.toString('base64');
                 console.log('IMAGE_'+mode+'_BEGIN');
