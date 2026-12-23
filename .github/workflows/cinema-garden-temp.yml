@@ -1,0 +1,67 @@
+name: Garden cinematic visual QA
+on:
+  push:
+    branches: [upgrade/cinema-garden-v5]
+    paths: ['.github/workflows/cinema-garden-temp.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Actual WebGL and fallback journeys
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/cinema-server.log 2>&1 &
+          node <<'JS'
+          const {chromium}=require('playwright'), assert=require('node:assert/strict');
+          (async()=>{
+            for(const mode of ['desktop','mobile','fallback']){
+              const isFallback=mode==='fallback',mobile=mode!=='desktop';
+              const browser=await chromium.launch({headless:true,args:isFallback?['--disable-webgl','--disable-dev-shm-usage']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+              const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1000,height:640},deviceScaleFactor:1,hasTouch:mobile,isMobile:mobile});
+              let errors=[];
+              page.on('pageerror',e=>errors.push(e.message));
+              await page.route('**/*',route=>{
+                const u=new URL(route.request().url());return route.request().method()==='GET'&&['127.0.0.1','cdn.jsdelivr.net','images.pexels.com','fonts.googleapis.com','fonts.gstatic.com','cdnjs.cloudflare.com'].includes(u.hostname)?route.continue():route.abort()
+              });
+              await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
+              await page.locator('#demoEnter').click({timeout:20000});
+              await page.locator('#forestStartWalk').waitFor({state:'visible',timeout:35000});
+              await page.locator('#forestStartWalk').click();
+              await page.waitForTimeout(1800);
+              const canvas=page.locator('#forestCanvas canvas');
+              assert(await canvas.count()===1,'canvas required');
+              const render=await canvas.evaluate(c=>({w:c.width,h:c.height,webgl:Boolean(c.getContext('webgl2')||c.getContext('webgl')),fallback:!!c.getContext('2d')}));
+              assert(render.w>0&&render.h>0);
+              assert(isFallback?render.fallback:render.webgl,'expected real rendering mode '+mode);
+              console.log('PASS '+mode+' renderer '+JSON.stringify(render));
+              if(mode!=='mobile'){
+                const jpeg=await page.screenshot({type:'jpeg',quality:45});
+                const b64=jpeg.toString('base64');
+                console.log('IMAGE_'+mode+'_BEGIN');
+                for(let i=0;i<b64.length;i+=2500)console.log('B64 '+b64.slice(i,i+2500));
+                console.log('IMAGE_'+mode+'_END');
+              }
+              const auto=page.locator('#forestAuto');await auto.click();
+              await page.waitForTimeout(2600);
+              assert.equal(await auto.getAttribute('aria-pressed'),'true');
+              await auto.click();assert.equal(await auto.getAttribute('aria-pressed'),'false');
+              await page.locator('#realmMenu').click();
+              await page.getByRole('button',{name:'Хайрын мод · Захидал',exact:true}).click();
+              assert(await page.locator('#forestNote').isVisible());
+              await page.locator('#forestClose').click();
+              assert(!(await page.locator('#forestNote').isVisible()));
+              assert.equal(errors.length,0,errors.join('\n'));
+              await page.locator('#forestExit').click();
+              assert(!(await page.locator('#forestWorld').isVisible()));
+              console.log('PASS '+mode+' walk, letter, exit and no JavaScript errors');
+              await browser.close();
+            }
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
