@@ -15,14 +15,15 @@ function mount(opts={}){
   const shadow=host.attachShadow({mode:"open"}),style=document.createElement("style");style.textContent=STYLE;
   const template=document.createElement("template");template.innerHTML=MARKUP;shadow.append(style,template.content.cloneNode(true));
   const scene=shadow.querySelector("#scene"),env=shadow.querySelector("#envelope"),openText=shadow.querySelector("#openText"),hint=shadow.querySelector("#instruction");
+  let classic=null;if(typeof opts.onClassic==="function"){classic=document.createElement("button");classic.type="button";classic.textContent="Сонгодог дугтуйгаар нээх";classic.style.cssText="margin-top:17px;min-height:44px;padding:9px 17px;border:1px solid #aa947b;border-radius:24px;color:var(--muted);background:#fff9f06b;font-size:13px;";scene.append(classic)}
   const name=typeof opts.name==="string"?opts.name.trim().slice(0,100):"";
   if(name){const heading=shadow.querySelector(".title");heading.textContent=name;shadow.querySelector(".greeting").textContent="Чамд зориулсан нандин дурсамж";const svgText=shadow.querySelector(".mini-letter text[font-size='24']");if(svgText)svgText.textContent=Array.from(name).length>14?Array.from(name).slice(0,13).join("")+"…":name;}
   let done=false,opening=false,timer=0;const siblings=[...document.body.children].map(el=>[el,el.inert]);
   function close(restoreFocus=true){if(done)return;done=true;clearTimeout(timer);host.remove();siblings.forEach(([el,value])=>{el.inert=value});document.body.style.overflow=previousOverflow;document.documentElement.style.overflow=previousRootOverflow;if(active?.host===host)active=null;if(restoreFocus&&previousFocus?.isConnected)try{previousFocus.focus({preventScroll:true});}catch{}}
   const handle={host,close};active=handle;
-  function open(){if(done||opening)return;opening=true;env.disabled=true;openText.disabled=true;scene.classList.add("opening");hint.textContent="Таны дурсамж нээгдэж байна…";try{opts.onStart?.()}catch{};const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;timer=setTimeout(()=>{close(false);try{opts.onOpen?.()}catch{}},reduce?60:2700);}
-  env.addEventListener("click",open);openText.addEventListener("click",open);
-  host.addEventListener("keydown",e=>{if(e.key==="Tab"){e.preventDefault();if(!opening){const a=shadow.activeElement;(e.shiftKey?(a===env?openText:env):(a===env?openText:env)).focus({preventScroll:true})}}});
+  function open(){if(done||opening)return;opening=true;env.disabled=true;openText.disabled=true;if(classic)classic.disabled=true;scene.classList.add("opening");hint.textContent="Таны дурсамж нээгдэж байна…";try{opts.onStart?.()}catch{};const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;timer=setTimeout(()=>{close(false);try{opts.onOpen?.()}catch{}},reduce?60:2700);}
+  env.addEventListener("click",open);openText.addEventListener("click",open);classic?.addEventListener("click",()=>{if(done||opening)return;close(false);try{opts.onClassic()}catch{}});
+  host.addEventListener("keydown",e=>{if(e.key==="Tab"){e.preventDefault();if(!opening){const focusable=[env,openText,...(classic?[classic]:[])],i=focusable.indexOf(shadow.activeElement);focusable[((i<0?(e.shiftKey?0:-1):i)+(e.shiftKey?-1:1)+focusable.length)%focusable.length].focus({preventScroll:true})}}});
   document.body.append(host);siblings.forEach(([el])=>{el.inert=true});document.body.style.overflow="hidden";document.documentElement.style.overflow="hidden";host.focus({preventScroll:true});return handle;
 }
 window.DursamjHeartEnvelope={mount,close:()=>active?.close()};
