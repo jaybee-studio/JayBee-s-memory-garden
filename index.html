@@ -730,4 +730,18 @@ c.append(wrap);
 const story=document.getElementById("story-card");if(story){const p=story.querySelectorAll("p")[1];if(p){p.textContent="Төлөхөөс өмнө үнэгүй туршина.";p.className="dg-card-note"}}
 const season=document.getElementById("newyearSeason"),packages=document.getElementById("packages");if(season&&packages)packages.after(season);
 })();</script>
+<!-- Privacy-first public landing analytics. No personal form data, order details or gift keys are sent. -->
+<script id="dg-web-analytics">
+(() => {
+  if (location.hostname !== 'dursamj.online' || !['/', '/index.html'].includes(location.pathname)) return;
+  if ([...new URLSearchParams(location.search).keys()].some(k => !/^utm_(source|medium|campaign|content|term)$|^fbclid$|^v$/.test(k))) return;
+  if (location.hash && !/^#(packages|quick-gifts|occasion|faq|dg-flower-demo|gardenBuilder|buyer-help)$/.test(location.hash)) return;
+  if (navigator.globalPrivacyControl || navigator.doNotTrack === '1') return;
+  const beacon = document.createElement('script');
+  beacon.type = 'module';
+  beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+  beacon.dataset.cfBeacon = JSON.stringify({ token: '2d6cf790004e43238a1b7a8341242b3a' });
+  document.body.appendChild(beacon);
+})();
+</script>
 </body></html>
