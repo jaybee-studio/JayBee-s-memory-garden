@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import w,{report,dayOf} from './worker.mjs';
+let calls=[],messages=[],lock=false;
+const db={prepare(sql){return{bind(...v){calls.push({sql,v});return{async run(){if(sql.startsWith('INSERT OR IGNORE')){const changes=lock?0:1;lock=true;return{meta:{changes}}}return{meta:{changes:1}}},async all(){return{results:sql.includes('GROUP BY')?[]:[{event:'visit',product:'home',source:'facebook',n:3},{event:'interest',product:'garden',source:'facebook',n:2}]}}}}}}};
+const env={ANALYTICS:db,BOT_TOKEN:'fake',CHAT_ID:'-1'};
+const req=(obj,origin='https://dursamj.online')=>new Request('https://test/event',{method:'POST',headers:{Origin:origin},body:JSON.stringify(obj)});
+assert.equal((await w.fetch(req({event:'visit',product:'home',source:'facebook'}),env)).status,200);
+assert.equal((await w.fetch(req({event:'visit',product:'home',source:'facebook',name:'secret'}),env)).status,400);
+assert.equal((await w.fetch(req({event:'interest',product:'garden',source:'facebook'},'https://evil.test'),env)).status,403);
+assert.equal((await w.fetch(req({event:'paid',product:'garden',source:'facebook'}),env)).status,400);
+globalThis.fetch=async(url,init)=>{messages.push(JSON.parse(init.body));return Response.json({ok:true,result:{message_id:1}})};
+assert.equal(await report(env,'2026-12-25',1798194000000),true);
+assert.equal(await report(env,'2026-12-25',1798194000000),false);
+assert.equal(messages.length,1);assert.match(messages[0].text,/Зочилсон хөтчийн сесс: 3/);assert.match(messages[0].text,/Нандин дурсамж: 2/);
+assert.equal(dayOf(Date.parse('2026-12-24T16:00:00Z')),'2026-12-25');
+console.log('PASS: strict schema, origin, no fake paid events, aggregate report, idempotency, ULAT.');
