@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="mn"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#19392c">
+<meta name="description" content="Хайртай хүнээ өнөөдөр баярлуул. Үнэгүй туршаад, нэртэй захиагаа нэг холбоосоор илгээгээрэй.">
+<meta property="og:title" content="Өнөөдөр чамд · Дурсамжийн цэцэрлэг">
+<meta property="og:description" content="Бяцхан интерактив бэлэг. Дурсамж, хүсэл, гэртээ харих зам. Үнэгүй туршаарай.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://dursamj.online/belen/">
+<title>Өнөөдөр чамд · Дурсамжийн цэцэрлэг</title><link rel="stylesheet" href="mini.css?v=1">
+</head><body>
+<header><a class="brand" href="/"><img src="../logo.svg" alt="" width="42" height="44"><span>Дурсамжийн цэцэрлэг<small>БЯЦХАН БЭЛГИЙН УРЛАН</small></span></a><a class="toplink" href="/">Бүх бэлэг ↗</a></header>
+<main>
+<section id="catalog" class="catalog">
+<div class="hero"><span class="mark">✧ · 2027 · ✧</span><h1>Өнөөдөр <em>чамд.</em></h1><p>Холын зайг ойртуулдаг бяцхан бэлэг. Нэрээ, үгээ бичээд үнэгүй турш. Хайртай хүн рүүгээ нэг холбоосоор илгээ.</p></div>
+<div id="cards" class="cards"></div>
+<div class="steps"><strong>01 · Сонго</strong><strong>02 · Үгээ бич</strong><strong>03 · Туршаад илгээ</strong></div>
+<p class="note">Апп татахгүй. Төлбөртэй бэлгүүд 2,500₮. Үнэгүй мэндчилгээ төлбөргүй.</p>
+</section>
+<section id="editor" hidden>
+<button class="link" id="backCatalog">← Бүх бяцхан бэлэг</button>
+<div class="editgrid">
+<div class="poster" id="editorPoster"></div>
+<div class="editorPane">
+<span class="mark" id="editorPrice"></span><h1 id="editorTitle"></h1><p id="editorDescription"></p>
+<form id="form">
+<label>Хэнд зориулсан бэ?<input name="to" maxlength="32" required placeholder="Хайрт ээждээ" autocomplete="off"></label>
+<label>Хэнээс?<input name="from" maxlength="32" required placeholder="Охиноос нь" autocomplete="off"></label>
+<div id="extraFields"></div>
+<label>Сэтгэлийн үг<textarea name="letter" rows="3" maxlength="300" required placeholder="Шинэ ондоо инээмсэглэлээр дүүрэн байгаарай"></textarea></label>
+<p class="note" id="privacyNote"></p>
+<button class="primary" type="submit">Бэлгээ үнэгүй турших →</button>
+</form>
+<p role="alert" id="error"></p>
+</div></div>
+</section>
+<section id="player" hidden aria-label="Интерактив бэлэг">
+<div class="playerHead"><span id="modeBadge" class="mark"></span><button id="leavePreview" class="link">← Засах</button></div>
+<div id="scene" class="scene"><div class="sceneBackdrop"></div><div class="snow" aria-hidden="true"></div><div id="sceneArt" class="sceneArt"></div><div class="sceneCopy" aria-live="polite"><span id="stepLabel" class="mark"></span><h1 id="sceneTitle"></h1><p id="sceneText"></p></div>
+<div id="sceneActions" class="actions"></div></div>
+<div class="playerFoot"><button class="link" id="restart">↻ Дахин үзэх</button><span id="dots" aria-hidden="true"></span></div>
+<div id="sendBox" hidden><div class="sendcard"><span class="mark">БЭЛЭГ ИЛГЭЭХ</span><h2 id="sendTitle"></h2><p id="sendText"></p><button id="sendBtn" class="primary"></button><div id="shareArea" hidden><label>Бэлгийн холбоос<input id="shareLink" readonly></label><button class="secondary" id="copyLink">Холбоос хуулах</button><button class="primary" id="nativeShare">Илгээх ↗</button></div><p role="status" id="sendStatus"></p></div></div>
+</section>
+</main><footer>Дурсамжийн цэцэрлэг · <a href="/">dursamj.online</a></footer>
+<script type="module" src="mini.js?v=1"></script></body></html>

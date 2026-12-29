@@ -1,4 +1,9 @@
 const hugOrder=new URLSearchParams(location.search).get('hug')==='1'&&location.hash.startsWith('#qpay=');
+const miniOrder=new URLSearchParams(location.search).get('mini')==='1'&&location.hash.startsWith('#qpay=');
+const inviteName=miniOrder?'Бяцхан бэлэг':hugOrder?'Тэврэлт':'Шинэ жилийн урилга';
+const inviteLinkLabel=miniOrder?'Бэлгийн холбоос':hugOrder?'Тэврэлтийн холбоос':'Урилгын холбоос';
+const inviteOpenLabel=miniOrder?'Бэлгээ нээх':hugOrder?'Тэврэлтээ нээх':'Урилгаа нээх';
+const inviteGiftPath=miniOrder?'/belen/#invite=':hugOrder?'/hug/#invite=':'/urilga/?v=mini1#invite=';
 import * as qConfig from './qpay-config.mjs?v=8640b8f';
 import { createQpayChallenge } from './qpay-turnstile.mjs?v=watch4';
 const { QPAY_PREVIEW_API, QPAY_TURNSTILE_SITE_KEY, QPAY_NEW_CHECKOUT_ENABLED=false }=qConfig;
@@ -7,7 +12,7 @@ const policyNotice=document.getElementById('qpay-policy-state');
 if(openQpayCheckout&&policyNotice)policyNotice.textContent='QPay-ээр шинэ захиалга авах үед банкны шилжүүлэг тусдаа сонголт хэвээр байна.';
 import { QPAY_BANK_LABEL, QPAY_CONSENT_VERSION, QPAY_PREMIUM_PLANS } from './qpay-terms.mjs';
 import { loadDraft, saveDraft, qpayCall } from './qpay-draft.mjs?v=timeout2';
-import {rememberOrder,mountOrderLookup} from './order-recovery.mjs';
+import {rememberOrder,mountOrderLookup} from './order-recovery.mjs?v=mini1';
 import {seal,unseal} from './gift-crypto.mjs';
 const $=id=>document.getElementById(id),dialog=$('mgOrder'),form=$('mgOrderForm'),submit=$('mgOrderSubmit'),status=$('mgOrderStatus'),pay=$('mgPayment');
 const api='https://jaybee.jakj8334.workers.dev',names=['Нандин дурсамж','Хайрын музей','Мөнхийн цэцэрлэг'],prices=[39900,79900,149900],hex=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -173,7 +178,7 @@ for(const e of [qr,qChooser,manual,planField,planNote,qb,fallback,swap])e.classL
 const swapFiles=swap.querySelector('input[type=file]'),swapConsent=swap.querySelector('input[type=checkbox]'),swapNote=swap.querySelector('[role=status]');
 const swapKey=()=> 'replace:'+qSession.token;
 let swapDraft=null;
-const recoveryQ=()=>location.origin+location.pathname+(hugOrder?'?hug=1':'')+'#qpay='+qSession.token+'.'+qSession.share+'.'+qSession.key;
+const recoveryQ=()=>location.origin+location.pathname+(miniOrder?'?mini=1':hugOrder?'?hug=1':'')+'#qpay='+qSession.token+'.'+qSession.share+'.'+qSession.key;
 const blankPhoto='data:image/jpeg;base64,AA==';
 const withoutPhotos=m=>({
  tier:m.tier,names:m.names,since:m.since,letter:m.letter,
@@ -190,9 +195,9 @@ const decode64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const readQDraft=async()=>sessionDraft||await loadDraft(qSession.token).catch(()=>null);
 function qInfo(text){$('mgPayState').textContent=text;}
 function renderQ(j){
- if(j.tier===4)$('mgOrderTitle').textContent=(hugOrder?'Тэврэлт':'Шинэ жилийн урилга');
+ if(j.tier===4)$('mgOrderTitle').textContent=inviteName;
  qChallenge?.hide();resumeDraftMode=false;qProof=null;qRetryProof.hidden=true;latestQ=j;dialog.classList.add('qpayFocused');form.hidden=true;qChooser.hidden=true;manual.hidden=true;$('mgTryPhotos').hidden=true;pay.hidden=false;qr.hidden=false;
- pay.querySelector('h3').textContent=j.ready?(j.tier===4?(hugOrder?'Тэврэлтийн холбоос':'Урилгын холбоос'):'Бэлгийн линк'):j.status==='paid'?'Бэлгээ бэлдэх':'QPay төлбөр';$('mgBankDetails').hidden=true;$('mgCopyPay').hidden=true;gift.hidden=true;openGift.hidden=true;recovery.hidden=true;
+ pay.querySelector('h3').textContent=j.ready?(j.tier===4?inviteLinkLabel:'Бэлгийн линк'):j.status==='paid'?'Бэлгээ бэлдэх':'QPay төлбөр';$('mgBankDetails').hidden=true;$('mgCopyPay').hidden=true;gift.hidden=true;openGift.hidden=true;recovery.hidden=true;
  rememberOrder(j.code,recoveryQ());
  $('mgPaySummary').textContent=j.code+' · '+j.amount.toLocaleString('mn-MN')+'₮';
  qInfo(j.giftExpired?'Бэлгийн холбоосын хугацаа дууссан.':j.ready?'Бэлэг бэлэн.':j.status==='paid'?'Төлбөр баталгаажсан. Дахин төлөх шаардлагагүй.':j.status==='expired'?'Нэхэмжлэхийн хугацаа дууссан. Хэрэв төлсөн бол дахин төлөлгүй төлөвөө шалгаарай.':'QPay төлбөр хүлээгдэж байна.');
@@ -249,8 +254,8 @@ function renderQ(j){
  }
  if(j.ready&&!j.giftExpired){
   if(j.giftExpiresAt){const until=document.createElement('p');until.textContent='Линк дуусах: '+new Date(j.giftExpiresAt).toLocaleString('mn-MN',{timeZone:'Asia/Ulaanbaatar'})+' (Улаанбаатарын цагаар)';qr.append(until);}
-  const a=document.createElement('a');a.className='btn primary';a.href=location.origin+(j.tier===4?(hugOrder?'/hug/#invite=':'/urilga/?v=hug1#invite='):j.tier===3?'/story.html#story-qgift=':location.pathname+'#qpaygift=')+qSession.share+'.'+qSession.key;a.target='_blank';a.rel='noopener noreferrer';a.textContent=j.tier===4?(hugOrder?'Тэврэлтээ нээх':'Урилгаа нээх'):'Бэлгээ нээх';
-  const shareGift=document.createElement('button');shareGift.type='button';shareGift.className='btn';shareGift.textContent=j.tier===4?(hugOrder?'Тэврэлтийн холбоос хуулах':'Урилгын холбоос хуулах'):'Бэлгийн линк хуулах';shareGift.onclick=()=>copy(a.href,shareGift);
+  const a=document.createElement('a');a.className='btn primary';a.href=location.origin+(j.tier===4?inviteGiftPath:j.tier===3?'/story.html#story-qgift=':location.pathname+'#qpaygift=')+qSession.share+'.'+qSession.key;a.target='_blank';a.rel='noopener noreferrer';a.textContent=j.tier===4?inviteOpenLabel:'Бэлгээ нээх';
+  const shareGift=document.createElement('button');shareGift.type='button';shareGift.className='btn';shareGift.textContent=j.tier===4?(inviteLinkLabel+' хуулах'):'Бэлгийн линк хуулах';shareGift.onclick=()=>copy(a.href,shareGift);
   row.append(a,shareGift,res);qr.append(row);
  }else if(j.giftExpired){row.append(res);qr.append(row);}
 }
@@ -272,10 +277,10 @@ async function qPoll(id){
    if(!d?.recovery){qInfo('Энэ холбоосоор захиалга олдсонгүй. Мөнгө шилжүүлэхгүй. Анх ашигласан хөтчөөс нээнэ үү.');return;}
     if(!receiptEmailStart){
      resumeDraftMode=true;dialog.classList.add('qpayFocused');pay.hidden=true;manual.hidden=true;qChooser.hidden=false;form.hidden=true;planField.hidden=true;planNote.hidden=true;
-     qChooser.querySelector('[data-qpay-package]').textContent=d.tier===4?(hugOrder?'Тэврэлт · 2,500₮':'Шинэ жилийн урилга · 2,500₮'):d.tier===3?'Бидний түүх · 7,900₮':names[d.tier]||'Захиалгаа үргэлжлүүлэх';
+     qChooser.querySelector('[data-qpay-package]').textContent=d.tier===4?(inviteName+' · 2,500₮'):d.tier===3?'Бидний түүх · 7,900₮':names[d.tier]||'Захиалгаа үргэлжлүүлэх';
      qConsent.closest('label').hidden=d.tier!==3&&d.tier!==4;
      qConsent.checked=false;
-     if(d.tier===4){$('mgOrderTitle').textContent=(hugOrder?'Тэврэлт':'Шинэ жилийн урилга');qStartNote.textContent='Төлбөр хийсний дараа энд буцаж ирээд холбоосоо хуулна уу.';return;}
+     if(d.tier===4){$('mgOrderTitle').textContent=inviteName;qStartNote.textContent='Төлбөр хийсний дараа энд буцаж ирээд холбоосоо хуулна уу.';return;}
      if(d.tier===3){qStartNote.textContent='Төлбөрийн дараа цомгоо илгээхийн тулд энэ хөтөч рүү буцаж орно уу.';return;}
      qStartNote.textContent='Энэ захиалгаар QR хараахан үүсээгүй. И-баримтын хаягаа оруулаад үргэлжлүүлнэ үү.';return;
     }
