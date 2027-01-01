@@ -11,3 +11,9 @@ footer{text-align:center;color:#91a99b;font-size:12px;padding:28px 12px}footer a
 @media(max-width:760px){.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.editgrid{grid-template-columns:1fr;gap:12px;padding:12px}.poster{position:relative;top:auto}.poster .art{aspect-ratio:16/9}.editorPane{padding:8px 4px}.hero{padding:26px 3px 24px}.card-body{padding:12px}.card-title{font-size:19px}.cards .card p{font-size:12px}.card-price{font-size:13px}.card-price span:last-child{font-size:12px}main{padding:0 14px 28px}.toplink{font-size:11px}header{padding:12px 14px}.scene{min-height:460px}.sceneCopy{padding-inline:12px}.sceneCopy p{font-size:14px}}
 @media(max-width:350px){.brand{font-size:11px}.brand small{font-size:8px}.brand img{width:34px;height:36px}.cards{gap:8px}.card-price{font-size:12px}.card-price span:last-child{font-size:10px}.card-title{font-size:17px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Seasonal art retains the same brand header and responsive player. */
+@media(min-width:761px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.sar-scene{background:linear-gradient(180deg,#33564b,#172a28)}.sar-scene .snow{display:none}.sar-art{background:#38564e}.sar-scene .sceneArt .steam{animation:sarSteam 2.7s ease-in-out infinite alternate}.sar-scene .sceneArt svg{object-fit:contain}.sar-scene .sceneArt .art svg{overflow:visible}@keyframes sarSteam{from{opacity:.25}to{opacity:.9}}
+
+.poster .sar-art{aspect-ratio:340/320}.sar-scene .sceneArt{height:auto;aspect-ratio:340/320;max-width:500px;align-self:center}.sar-scene .sceneArt .art{aspect-ratio:340/320}.sar-scene .sceneArt .art svg{overflow:hidden}
