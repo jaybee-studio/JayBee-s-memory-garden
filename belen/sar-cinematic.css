@@ -77,3 +77,8 @@
 .sar-scene-pearl .actions .primary{background:linear-gradient(125deg,#fdf6e5,#bfd8d0);color:#163b37}
 @media(max-width:760px){.sar-scene .sceneArt{max-width:none}.sar-scene .sceneCopy{padding:13px 15px 6px}.sar-scene .sceneCopy p{font-size:14px}.sar-scene .actions .primary{min-height:51px}.poster .sar-cine{aspect-ratio:4/4.35}}
 @media(prefers-reduced-motion:reduce){.sar-cine *, .sar-cine *:before,.sar-cine *:after{animation:none!important;transition:none!important}}
+
+.sar-live.sar-step-2 .sar-letter,.sar-live.sar-step-3 .sar-letter{animation:sarBlessing .82s cubic-bezier(.17,.65,.33,1) both}
+.sar-live.sar-step-2 .sar-light-dust,.sar-live.sar-step-3 .sar-light-dust{animation:sarGlow 1.45s ease-out both}
+@keyframes sarBlessing{from{transform:translateY(-64%) rotate(1deg);filter:brightness(1.14)}to{transform:translateY(-72%) rotate(-1deg);filter:brightness(1)}}
+@keyframes sarGlow{0%{opacity:.3}33%{opacity:1}100%{opacity:.72}}
