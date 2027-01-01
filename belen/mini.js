@@ -2,7 +2,8 @@ import {seal,unsealInvite} from '../gift-crypto.mjs?v=invite1';
 import {saveDraft} from '../qpay-draft.mjs?v=timeout2';
 import {QPAY_CONSENT_VERSION} from '../qpay-terms.mjs';
 import {QPAY_NEW_CHECKOUT_ENABLED,QPAY_PREVIEW_API} from '../qpay-config.mjs';
-import {sarProducts,SAR_IDS,sarArt} from './tsagaan-sar.js?v=2027-1';
+import {sarProducts,SAR_IDS} from './tsagaan-sar.js?v=2027-1';
+import {sarCinematicArt} from './sar-cinematic.js?v=1';
 const $=s=>document.querySelector(s);
 const products=Object.freeze({
  ...sarProducts,
@@ -21,7 +22,7 @@ export function validModel(m){
 let counter=0;
 function art(id,stage=0,animate=false){
  const uid='m'+(++counter), x=s=>uid+s;
- if(isSar(id))return `<div class="art sar-art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 320" preserveAspectRatio="xMidYMid slice">${sarArt(id,stage,animate,uid)}</svg></div>`;
+ if(isSar(id))return sarCinematicArt(id,stage,animate);
  const defs=`<defs>
  <linearGradient id="${x('sky')}" x2=".1" y2="1"><stop stop-color="${id==='year'?'#63414a':id==='wish'?'#142b50':id==='free'?'#315448':'#214d55'}"/><stop offset="1" stop-color="#101f29"/></linearGradient>
  <linearGradient id="${x('snow')}" x2="0" y2="1"><stop stop-color="#c2d6d3"/><stop offset="1" stop-color="#4b777b"/></linearGradient>
@@ -84,7 +85,7 @@ function art(id,stage=0,animate=false){
  return `<div class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 320" preserveAspectRatio="xMidYMid slice">${defs}<rect width="340" height="320" fill="${use('sky')}"/>${stars}${drawing}</svg></div>`;
 }
 function cardHTML(id){
- const p=products[id];return `<a class="card" href="?gift=${id}" data-gift="${id}">${art(id,isFree(id)?0:2)}<div class="card-body"><span class="tag">${p.tag}</span><h2 class="card-title">${p.title}</h2><p>${p.description}</p><div class="card-price"><span>${p.price?'2,500₮':'Үнэгүй'}</span><span>Турших →</span></div></div></a>`;
+ const p=products[id];return `<a class="card" href="?gift=${id}" data-gift="${id}">${art(id,isSar(id)?0:isFree(id)?0:2)}<div class="card-body"><span class="tag">${p.tag}</span><h2 class="card-title">${p.title}</h2><p>${p.description}</p><div class="card-price"><span>${p.price?'2,500₮':'Үнэгүй'}</span><span>Турших →</span></div></div></a>`;
 }
 let selected='home',model=null,guest=false,stage=0,freeLink='',previewed=false;
 const hide=(s,v)=>$(s).hidden=v;
@@ -92,7 +93,7 @@ function mainArea(name){for(const s of ['catalog','editor','player'])hide('#'+s,
 function clearStatus(){$('#sendStatus').textContent=''; $('#error').textContent='';}
 function editor(id,restore){
  selected=id;const p=products[id];previewed=false;clearStatus();
- mainArea('editor');$('#editorPoster').innerHTML=art(id,isFree(id)?0:2);
+ mainArea('editor');$('#editorPoster').innerHTML=art(id,isSar(id)?0:isFree(id)?0:2);
  $('#editorPrice').textContent=p.price?'2,500₮ · ҮНЭГҮЙ ТУРШИЛТ':'ҮНЭГҮЙ · ТӨЛБӨРГҮЙ ИЛГЭЭХ';
  $('#editorTitle').textContent=p.title;$('#editorDescription').textContent=p.description;
  const f=$('#form');f.elements.to.value=restore?.to??'';f.elements.from.value=restore?.from??'';f.elements.letter.value=restore?.letter??'';f.elements.letter.placeholder=isSar(id)?'Сар шинэдээ сайхан шинэлээрэй!':'Шинэ ондоо инээмсэглэлээр дүүрэн байгаарай';f.elements.letter.maxLength=isFree(id)?120:300;
@@ -110,12 +111,13 @@ function addBtn(label,fn,strong=true){const b=document.createElement('button');b
 function render(){
  const p=products[model.product], n=p.price?3:1;
  $('#scene').classList.toggle('sar-scene',isSar(model.product));
+ $('#scene').classList.toggle('sar-scene-pearl',model.product==='sarfree');
  $('#sceneArt').innerHTML=art(model.product,stage,true);
- $('#stepLabel').textContent=stage===0?'ТАНД ЗОРИУЛСАН БЭЛЭГ':stage<=n?'0'+stage+' / 0'+n:'СЭТГЭЛИЙН ҮГ';
+ $('#stepLabel').textContent=stage===0?(isSar(model.product)?'САР ШИНИЙН НАНДИН ЗАХИДАЛ':'ТАНД ЗОРИУЛСАН БЭЛЭГ'):stage<=n?'0'+stage+' / 0'+n:'СЭТГЭЛИЙН ҮГ';
  $('#sceneTitle').textContent=stage===0?model.to:stage<=n?(isSar(model.product)?(isFree(model.product)?'Сар шинэдээ сайхан шинэлээрэй!':['Эрүүл энхийн ерөөл','Элбэг дэлбэгийн ерөөл','Айл гэрийн ерөөл'][stage-1]):model.product==='home'?'Замын гэрэл '+stage:model.product==='year'?'Дурсамж '+stage:model.product==='wish'?'Од '+stage:'Шинэ оны мэнд!'):model.to;
  $('#sceneText').textContent=stage===0?model.from+' · '+p.title:stage<=n?(p.price?model.moments[stage-1]:(isSar(model.product)?'Элгээрээ энх амгалан, төрлөөрөө түвшин амгалан.':'Танд зориулсан бяцхан мэндчилгээ.')):model.letter+'\n\n♡ '+model.from;
  $('#sceneActions').replaceChildren();$('#dots').innerHTML=Array.from({length:n+2},(_,i)=>'<i'+(i<=stage?' class="on"':'')+'></i>').join('');
- if(stage===0)addBtn(isSar(model.product)?'Хадгаа дэлгэх →':model.product==='home'?'Замдаа гарах →':model.product==='year'?'Дурсамжаа нээх →':model.product==='wish'?'Одоо асаах →':'Цасан ширхгийг нээх →',()=>{stage++;render()});
+ if(stage===0)addBtn(isSar(model.product)?'Хадгаа тайлж, захиагаа нээх →':model.product==='home'?'Замдаа гарах →':model.product==='year'?'Дурсамжаа нээх →':model.product==='wish'?'Одоо асаах →':'Цасан ширхгийг нээх →',()=>{stage++;render()});
  else if(stage<=n)addBtn(stage===n?'Захиагаа нээх ♡':isSar(model.product)?'Дараагийн ерөөл →':model.product==='home'?'Дараагийн гэрлийг асаах →':model.product==='year'?'Дараагийн дурсамж →':'Дараагийн одыг асаах →',()=>{stage++;render()});
  else {if(guest){addBtn('Өөрийн бэлгээ бүтээх',()=>location.assign('/belen/'),true);addBtn('Дахин үзэх',()=>{stage=0;render()},false)}else{previewed=true;$('#sendTitle').textContent=p.price?'Бэлгээ бэлэн болгож илгээ':'Мэндчилгээгээ үнэгүй илгээ';$('#sendText').textContent=p.price?'QPay-ээр 2,500₮ төлбөр баталгаажсаны дараа хувийн холбоосыг авна.':'Холбоос үүсгээд хүссэн хүндээ явуулаарай. Төлбөр авахгүй.';$('#sendBtn').textContent=p.price?'QPay-ээр 2,500₮ төлөх →':'Үнэгүй холбоос үүсгэх →';hide('#sendBox',false);addBtn('Илгээх',()=>$('#sendBox').scrollIntoView({block:'start'}));}}
  if(stage<=n)hide('#sendBox',true);
