@@ -4,6 +4,8 @@ import {QPAY_CONSENT_VERSION} from '../qpay-terms.mjs';
 import {QPAY_NEW_CHECKOUT_ENABLED,QPAY_PREVIEW_API} from '../qpay-config.mjs';
 import {sarProducts,SAR_IDS} from './tsagaan-sar.js?v=2027-1';
 import {sarCinematicArt} from './sar-cinematic.js?v=1';
+import {createMiniAnalytics} from './mini-analytics.mjs?v=1';
+const metrics=createMiniAnalytics();
 const $=s=>document.querySelector(s);
 const products=Object.freeze({
  ...sarProducts,
@@ -88,13 +90,16 @@ function cardHTML(id){
  const p=products[id];return `<a class="card" href="?gift=${id}" data-gift="${id}">${art(id,isSar(id)?0:isFree(id)?0:2)}<div class="card-body"><span class="tag">${p.tag}</span><h2 class="card-title">${p.title}</h2><p>${p.description}</p><div class="card-price"><span>${p.price?'2,500₮':'Үнэгүй'}</span><span>Турших →</span></div></div></a>`;
 }
 let selected='home',model=null,guest=false,stage=0,freeLink='',previewed=false;
+let creatorView=null;
+const measureView=id=>{creatorView=id;metrics.view(id)};
+document.addEventListener('visibilitychange',()=>{if(creatorView&&!guest)metrics.view(creatorView)});
 const hide=(s,v)=>$(s).hidden=v;
 function mainArea(name){for(const s of ['catalog','editor','player'])hide('#'+s,s!==name);scrollTo(0,0);}
 function clearStatus(){$('#sendStatus').textContent=''; $('#error').textContent='';}
 function editor(id,restore){
- selected=id;const p=products[id];previewed=false;clearStatus();
+ selected=id;const p=products[id];previewed=false;clearStatus();measureView(id);
  mainArea('editor');$('#editorPoster').innerHTML=art(id,isSar(id)?0:isFree(id)?0:2);
- $('#editorPrice').textContent=p.price?'2,500₮ · ҮНЭГҮЙ ТУРШИЛТ':'ҮНЭГҮЙ · ТӨЛБӨРГҮЙ ИЛГЭЭХ';
+ $('#editorPrice').textContent=p.price?'Загвар үзэх үнэгүй · Захиалах үнэ 2,500₮':'ҮНЭГҮЙ · ТӨЛБӨРГҮЙ ИЛГЭЭХ';
  $('#editorTitle').textContent=p.title;$('#editorDescription').textContent=p.description;
  const f=$('#form');f.elements.to.value=restore?.to??'';f.elements.from.value=restore?.from??'';f.elements.letter.value=restore?.letter??'';f.elements.letter.placeholder=isSar(id)?'Сар шинэдээ сайхан шинэлээрэй!':'Шинэ ондоо инээмсэглэлээр дүүрэн байгаарай';f.elements.letter.maxLength=isFree(id)?120:300;
  const fields=$('#extraFields');fields.replaceChildren();
@@ -119,7 +124,7 @@ function render(){
  $('#sceneActions').replaceChildren();$('#dots').innerHTML=Array.from({length:n+2},(_,i)=>'<i'+(i<=stage?' class="on"':'')+'></i>').join('');
  if(stage===0)addBtn(isSar(model.product)?'Хадгаа тайлж нээх':model.product==='home'?'Замдаа гарах →':model.product==='year'?'Дурсамжаа нээх →':model.product==='wish'?'Одоо асаах →':'Цасан ширхгийг нээх →',()=>{stage++;render()});
  else if(stage<=n)addBtn(stage===n?'Захиагаа нээх ♡':isSar(model.product)?'Дараагийн ерөөл →':model.product==='home'?'Дараагийн гэрлийг асаах →':model.product==='year'?'Дараагийн дурсамж →':'Дараагийн одыг асаах →',()=>{stage++;render()});
- else {if(guest){addBtn('Өөрийн бэлгээ бүтээх',()=>location.assign('/belen/'),true);addBtn('Дахин үзэх',()=>{stage=0;render()},false)}else{previewed=true;$('#sendTitle').textContent=p.price?'Бэлгээ бэлэн болгож илгээ':'Мэндчилгээгээ үнэгүй илгээ';$('#sendText').textContent=p.price?'QPay-ээр 2,500₮ төлбөр баталгаажсаны дараа хувийн холбоосыг авна.':'Холбоос үүсгээд хүссэн хүндээ явуулаарай. Төлбөр авахгүй.';$('#sendBtn').textContent=p.price?'QPay-ээр 2,500₮ төлөх →':'Үнэгүй холбоос үүсгэх →';hide('#sendBox',false);addBtn('Илгээх',()=>$('#sendBox').scrollIntoView({block:'start'}));}}
+ else {if(guest){addBtn('Өөрийн бэлгээ бүтээх',()=>location.assign('/belen/'),true);addBtn('Дахин үзэх',()=>{stage=0;render()},false)}else{previewed=true;metrics.track('preview_complete',model.product);$('#sendTitle').textContent=p.price?'Бэлгээ бэлэн болгож илгээ':'Мэндчилгээгээ үнэгүй илгээ';$('#sendText').textContent=p.price?'QPay-ээр 2,500₮ төлбөр баталгаажсаны дараа хувийн холбоосыг авна.':'Холбоос үүсгээд хүссэн хүндээ явуулаарай. Төлбөр авахгүй.';$('#sendBtn').textContent=p.price?'QPay-ээр 2,500₮ төлөх →':'Үнэгүй холбоос үүсгэх →';hide('#sendBox',false);addBtn('Илгээх',()=>$('#sendBox').scrollIntoView({block:'start'}));}}
  if(stage<=n)hide('#sendBox',true);
 }
 function player(m,isGuest){
@@ -129,8 +134,8 @@ function player(m,isGuest){
 }
 $('#cards').innerHTML=productIds.map(cardHTML).join('');
 $('#cards').onclick=e=>{const a=e.target.closest('[data-gift]');if(a){e.preventDefault();history.replaceState(null,'','?gift='+a.dataset.gift);editor(a.dataset.gift);}};
-$('#backCatalog').onclick=()=>{history.replaceState(null,'','/belen/');mainArea('catalog')};
-$('#form').onsubmit=e=>{e.preventDefault();const m=formData();if(m)player(m,false)};
+$('#backCatalog').onclick=()=>{history.replaceState(null,'','/belen/');mainArea('catalog');measureView('catalog')};
+$('#form').onsubmit=e=>{e.preventDefault();const m=formData();if(m){if(e.isTrusted)metrics.track('preview',m.product);player(m,false)}};
 $('#leavePreview').onclick=()=>editor(model.product,model);
 $('#restart').onclick=()=>{stage=0;render()};
 $('#scene .snow').innerHTML=Array.from({length:31},(_,i)=>`<i style="left:${(i*17)%100}%;animation-delay:-${i*.62}s;animation-duration:${8+i%8}s;width:${1+i%4}px;height:${1+i%4}px"></i>`).join('');
@@ -149,11 +154,12 @@ $('#sendBtn').onclick=async()=>{
   if(!p.price){
    if(!freeLink){freeLink=location.origin+'/belen/#free='+url64(raw)+'.'+code;}
    if(freeLink.length>2000)throw Error('Холбоос хэт урт. Бичвэрээ богиносгоно уу.');
-   $('#shareLink').value=freeLink;hide('#shareArea',false);$('#sendStatus').textContent='Үнэгүй холбоос бэлэн. Хадгалж аваад хүссэн хүндээ илгээгээрэй.';hide('#nativeShare',!navigator.share);return;
+   $('#shareLink').value=freeLink;hide('#shareArea',false);$('#sendStatus').textContent='Үнэгүй холбоос бэлэн. Хадгалж аваад хүссэн хүндээ илгээгээрэй.';metrics.track('free_link',model.product);hide('#nativeShare',!navigator.share);return;
   }
   if(!QPAY_NEW_CHECKOUT_ENABLED)throw Error('QPay түр хаалттай байна. Төлбөр бүү шилжүүлээрэй.');
   const cipher=bytesB64(raw),token=hex(),share=hex();
   await saveDraft(token,{tier:4,cipher,recovery:cipher,consentVersion:QPAY_CONSENT_VERSION});
+  metrics.track('checkout',model.product);
   location.assign('/?mini=1#qpay='+token+'.'+share+'.'+code);
  }catch(e){$('#sendStatus').textContent=e.message||'Холбоос үүсгэхэд алдаа гарлаа. Дахин оролдоно уу.';}finally{btn.disabled=false;}
 };
@@ -177,6 +183,6 @@ async function boot(){
    const m=await unsealInvite(await r.arrayBuffer(),key);if(!validModel(m)||isFree(m.product))throw Error();hide('#restart',false);player(m,true);
   }catch{failed()}return;
  }
- const id=new URLSearchParams(location.search).get('gift');if(productIds.includes(id))editor(id);
+ const id=new URLSearchParams(location.search).get('gift');if(productIds.includes(id))editor(id);else measureView('catalog');
 }
 await boot();
